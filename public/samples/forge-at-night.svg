@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with a vector editor (sample file for SVGSmith) -->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns:dc="http://purl.org/dc/elements/1.1/"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   version="1.1"
+   id="svg2"
+   width="960"
+   height="600"
+   viewBox="0 0 960 600"
+   sodipodi:docname="forge-at-night.svg">
+  <title id="title4">Forge at night</title>
+  <metadata id="metadata8">
+    <rdf:RDF>
+      <cc:Work rdf:about="">
+        <dc:format>image/svg+xml</dc:format>
+        <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+        <dc:title>Forge at night</dc:title>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <defs id="defs6">
+    <linearGradient id="skyGradient" gradientUnits="objectBoundingBox" x1="0.000000" y1="0.000000" x2="0.000000" y2="1.000000">
+      <stop id="stop8" offset="0.000000" stop-color="rgb(9, 20, 33)" />
+      <stop id="stop10" offset="0.600000" stop-color="rgb(18, 52, 66)" />
+      <stop id="stop12" offset="1.000000" stop-color="rgb(31, 110, 104)" />
+    </linearGradient>
+    <radialGradient id="fireGlow" cx="0.500000" cy="0.500000" r="0.500000">
+      <stop id="stop14" offset="0.000000" stop-color="#ffd27a" stop-opacity="0.900000" />
+      <stop id="stop16" offset="0.400000" stop-color="#ff8a1f" stop-opacity="0.450000" />
+      <stop id="stop18" offset="1.000000" stop-color="#ff8a1f" stop-opacity="0.000000" />
+    </radialGradient>
+    <clipPath id="unusedClip"><rect x="0" y="0" width="10" height="10" /></clipPath>
+  </defs>
+  <g id="layerSky" inkscape:groupmode="layer" inkscape:label="Sky">
+    <rect id="rectSky" x="0.000000" y="0.000000" width="960.000000" height="600.000000" fill="url(#skyGradient)" />
+    <circle id="moon" cx="770.000000" cy="120.000000" r="46.000000" style="fill:#f4f1de;fill-opacity:1.000000" />
+    <circle id="moonShade" cx="788.000000" cy="108.000000" r="40.000000" style="fill:#0f2b3a;fill-opacity:1.000000" />
+    <g id="stars">
+      <circle id="star0" cx="202.187544" cy="49.599794" r="1.132681" style="fill:#f4f1de;fill-opacity:0.424471" />
+      <circle id="star1" cx="371.695945" cy="114.165324" r="1.208662" style="fill:#f4f1de;fill-opacity:0.475583" />
+      <circle id="star2" cx="237.361743" cy="11.859811" r="1.703306" style="fill:#f4f1de;fill-opacity:0.253490" />
+      <circle id="star3" cx="587.499114" cy="244.168749" r="2.239859" style="fill:#f4f1de;fill-opacity:0.589613" />
+      <circle id="star4" cx="668.113152" cy="18.297983" r="2.169515" style="fill:#f4f1de;fill-opacity:0.840131" />
+      <circle id="star5" cx="724.128538" cy="90.522156" r="1.573346" style="fill:#f4f1de;fill-opacity:0.319419" />
+      <circle id="star6" cx="273.296955" cy="28.290504" r="0.722779" style="fill:#f4f1de;fill-opacity:0.679168" />
+      <circle id="star7" cx="244.752123" cy="114.600099" r="0.863986" style="fill:#f4f1de;fill-opacity:0.469210" />
+      <circle id="star8" cx="600.124706" cy="103.130830" r="2.098198" style="fill:#f4f1de;fill-opacity:0.770398" />
+      <circle id="star9" cx="594.713208" cy="108.425378" r="2.010415" style="fill:#f4f1de;fill-opacity:0.622068" />
+      <circle id="star10" cx="783.269106" cy="27.088436" r="0.744483" style="fill:#f4f1de;fill-opacity:0.796536" />
+      <circle id="star11" cx="279.275163" cy="11.984661" r="1.870869" style="fill:#f4f1de;fill-opacity:0.551341" />
+      <circle id="star12" cx="197.702774" cy="54.176015" r="1.631980" style="fill:#f4f1de;fill-opacity:0.407028" />
+      <circle id="star13" cx="240.683352" cy="210.675155" r="1.600860" style="fill:#f4f1de;fill-opacity:0.330401" />
+      <circle id="star14" cx="707.182067" cy="181.903536" r="1.402579" style="fill:#f4f1de;fill-opacity:0.568059" />
+      <circle id="star15" cx="195.126988" cy="290.499632" r="0.835264" style="fill:#f4f1de;fill-opacity:0.883229" />
+      <circle id="star16" cx="289.240018" cy="287.244851" r="1.082479" style="fill:#f4f1de;fill-opacity:0.802066" />
+      <circle id="star17" cx="825.980859" cy="127.374291" r="1.393061" style="fill:#f4f1de;fill-opacity:0.560992" />
+      <circle id="star18" cx="857.720854" cy="86.194392" r="1.363449" style="fill:#f4f1de;fill-opacity:0.385782" />
+      <circle id="star19" cx="351.041952" cy="293.320463" r="2.193478" style="fill:#f4f1de;fill-opacity:0.603634" />
+      <circle id="star20" cx="371.503335" cy="17.229219" r="0.760920" style="fill:#f4f1de;fill-opacity:0.548884" />
+      <circle id="star21" cx="568.255083" cy="146.626676" r="1.573795" style="fill:#f4f1de;fill-opacity:0.406851" />
+      <circle id="star22" cx="214.135443" cy="329.087323" r="1.655764" style="fill:#f4f1de;fill-opacity:0.373365" />
+      <circle id="star23" cx="632.959374" cy="136.055488" r="1.354133" style="fill:#f4f1de;fill-opacity:0.723456" />
+      <circle id="star24" cx="794.830216" cy="194.195205" r="2.142771" style="fill:#f4f1de;fill-opacity:0.579691" />
+      <circle id="star25" cx="699.114391" cy="283.817542" r="1.027832" style="fill:#f4f1de;fill-opacity:0.335365" />
+      <circle id="star26" cx="537.755270" cy="224.643739" r="1.131598" style="fill:#f4f1de;fill-opacity:0.837103" />
+      <circle id="star27" cx="797.963504" cy="294.177127" r="1.329302" style="fill:#f4f1de;fill-opacity:0.416388" />
+      <circle id="star28" cx="517.863591" cy="214.830840" r="0.888649" style="fill:#f4f1de;fill-opacity:0.623724" />
+      <circle id="star29" cx="214.659563" cy="107.568691" r="1.780027" style="fill:#f4f1de;fill-opacity:0.378529" />
+      <circle id="star30" cx="547.455848" cy="96.891113" r="2.235251" style="fill:#f4f1de;fill-opacity:0.780744" />
+      <circle id="star31" cx="126.814098" cy="190.455759" r="0.601385" style="fill:#f4f1de;fill-opacity:0.654251" />
+      <circle id="star32" cx="565.963068" cy="123.169806" r="2.056968" style="fill:#f4f1de;fill-opacity:0.556021" />
+      <circle id="star33" cx="9.260685" cy="197.920174" r="1.025797" style="fill:#f4f1de;fill-opacity:0.444997" />
+      <circle id="star34" cx="826.931719" cy="93.536000" r="1.110299" style="fill:#f4f1de;fill-opacity:0.431069" />
+      <circle id="star35" cx="632.687441" cy="203.461107" r="1.534520" style="fill:#f4f1de;fill-opacity:0.324640" />
+      <circle id="star36" cx="952.057437" cy="181.500733" r="1.681510" style="fill:#f4f1de;fill-opacity:0.651267" />
+      <circle id="star37" cx="135.784846" cy="258.186874" r="0.783584" style="fill:#f4f1de;fill-opacity:0.341119" />
+      <circle id="star38" cx="600.182028" cy="300.381757" r="1.632780" style="fill:#f4f1de;fill-opacity:0.417336" />
+      <circle id="star39" cx="917.195591" cy="253.517204" r="1.529754" style="fill:#f4f1de;fill-opacity:0.617565" />
+      <circle id="star40" cx="850.126693" cy="243.228505" r="1.928971" style="fill:#f4f1de;fill-opacity:0.457535" />
+      <circle id="star41" cx="416.199627" cy="299.654208" r="1.315554" style="fill:#f4f1de;fill-opacity:0.940950" />
+      <circle id="star42" cx="363.692519" cy="208.936154" r="2.247671" style="fill:#f4f1de;fill-opacity:0.305869" />
+      <circle id="star43" cx="305.133262" cy="233.081272" r="1.204428" style="fill:#f4f1de;fill-opacity:0.366884" />
+      <circle id="star44" cx="264.123048" cy="299.967185" r="2.250838" style="fill:#f4f1de;fill-opacity:0.811902" />
+      <circle id="star45" cx="289.844671" cy="164.325846" r="2.067952" style="fill:#f4f1de;fill-opacity:0.780314" />
+      <circle id="star46" cx="820.107173" cy="181.429059" r="0.996456" style="fill:#f4f1de;fill-opacity:0.572554" />
+      <circle id="star47" cx="508.069188" cy="329.719753" r="1.809931" style="fill:#f4f1de;fill-opacity:0.843546" />
+      <circle id="star48" cx="833.887218" cy="180.511313" r="0.633339" style="fill:#f4f1de;fill-opacity:0.495317" />
+      <circle id="star49" cx="91.275185" cy="135.504554" r="1.322925" style="fill:#f4f1de;fill-opacity:0.804543" />
+      <circle id="star50" cx="211.994992" cy="80.918337" r="1.209382" style="fill:#f4f1de;fill-opacity:0.795989" />
+      <circle id="star51" cx="949.367020" cy="247.299470" r="1.199232" style="fill:#f4f1de;fill-opacity:0.393544" />
+      <circle id="star52" cx="612.405441" cy="296.019864" r="2.267642" style="fill:#f4f1de;fill-opacity:0.423301" />
+      <circle id="star53" cx="83.979373" cy="16.253503" r="2.199012" style="fill:#f4f1de;fill-opacity:0.361886" />
+      <circle id="star54" cx="360.893367" cy="286.836621" r="1.161059" style="fill:#f4f1de;fill-opacity:0.316716" />
+      <circle id="star55" cx="399.240886" cy="295.403337" r="2.052859" style="fill:#f4f1de;fill-opacity:0.571091" />
+      <circle id="star56" cx="880.542232" cy="126.584928" r="1.477093" style="fill:#f4f1de;fill-opacity:0.670153" />
+      <circle id="star57" cx="381.019027" cy="184.787122" r="1.691756" style="fill:#f4f1de;fill-opacity:0.839166" />
+      <circle id="star58" cx="85.692007" cy="108.654305" r="2.030004" style="fill:#f4f1de;fill-opacity:0.558338" />
+      <circle id="star59" cx="343.575909" cy="78.640839" r="2.284683" style="fill:#f4f1de;fill-opacity:0.574784" />
+      <circle id="star60" cx="299.194597" cy="1.599499" r="1.713792" style="fill:#f4f1de;fill-opacity:0.347554" />
+      <circle id="star61" cx="484.955203" cy="49.617773" r="1.064739" style="fill:#f4f1de;fill-opacity:0.402541" />
+      <circle id="star62" cx="56.949735" cy="86.414020" r="0.657366" style="fill:#f4f1de;fill-opacity:0.938221" />
+      <circle id="star63" cx="435.629623" cy="183.146295" r="1.773493" style="fill:#f4f1de;fill-opacity:0.509250" />
+      <circle id="star64" cx="766.019851" cy="159.953397" r="1.324219" style="fill:#f4f1de;fill-opacity:0.525316" />
+      <circle id="star65" cx="616.494312" cy="259.060334" r="0.615649" style="fill:#f4f1de;fill-opacity:0.475168" />
+      <circle id="star66" cx="12.734246" cy="1.743392" r="1.951241" style="fill:#f4f1de;fill-opacity:0.578332" />
+      <circle id="star67" cx="693.897227" cy="290.376985" r="1.243373" style="fill:#f4f1de;fill-opacity:0.788194" />
+      <circle id="star68" cx="565.385040" cy="223.888028" r="2.155527" style="fill:#f4f1de;fill-opacity:0.617608" />
+      <circle id="star69" cx="576.361183" cy="308.686233" r="1.598600" style="fill:#f4f1de;fill-opacity:0.578422" />
+      <circle id="star70" cx="557.080146" cy="225.345408" r="1.117383" style="fill:#f4f1de;fill-opacity:0.291369" />
+      <circle id="star71" cx="341.753259" cy="86.453409" r="1.770292" style="fill:#f4f1de;fill-opacity:0.851001" />
+      <circle id="star72" cx="939.575597" cy="255.955821" r="0.709877" style="fill:#f4f1de;fill-opacity:0.895438" />
+      <circle id="star73" cx="772.415687" cy="59.358711" r="1.338438" style="fill:#f4f1de;fill-opacity:0.577763" />
+      <circle id="star74" cx="201.758910" cy="28.590978" r="1.089880" style="fill:#f4f1de;fill-opacity:0.720797" />
+      <circle id="star75" cx="366.484480" cy="308.551364" r="1.160737" style="fill:#f4f1de;fill-opacity:0.690155" />
+      <circle id="star76" cx="816.634268" cy="194.435590" r="0.667770" style="fill:#f4f1de;fill-opacity:0.585522" />
+      <circle id="star77" cx="708.823913" cy="234.433224" r="1.754343" style="fill:#f4f1de;fill-opacity:0.599562" />
+      <circle id="star78" cx="360.885709" cy="36.548361" r="1.369779" style="fill:#f4f1de;fill-opacity:0.629306" />
+      <circle id="star79" cx="854.317634" cy="142.338831" r="1.198846" style="fill:#f4f1de;fill-opacity:0.589713" />
+      <circle id="star80" cx="51.421675" cy="45.387427" r="1.872482" style="fill:#f4f1de;fill-opacity:0.315576" />
+      <circle id="star81" cx="52.656156" cy="92.273833" r="0.741348" style="fill:#f4f1de;fill-opacity:0.393927" />
+      <circle id="star82" cx="735.420704" cy="72.937216" r="0.883477" style="fill:#f4f1de;fill-opacity:0.763204" />
+      <circle id="star83" cx="580.957349" cy="71.191482" r="1.397492" style="fill:#f4f1de;fill-opacity:0.288544" />
+      <circle id="star84" cx="155.131210" cy="79.557355" r="2.045063" style="fill:#f4f1de;fill-opacity:0.869603" />
+      <circle id="star85" cx="655.931012" cy="45.949781" r="2.282117" style="fill:#f4f1de;fill-opacity:0.350198" />
+      <circle id="star86" cx="737.091816" cy="280.905872" r="0.909005" style="fill:#f4f1de;fill-opacity:0.941441" />
+      <circle id="star87" cx="951.777386" cy="232.016395" r="1.426348" style="fill:#f4f1de;fill-opacity:0.938704" />
+      <circle id="star88" cx="22.108409" cy="17.571291" r="1.671234" style="fill:#f4f1de;fill-opacity:0.935451" />
+      <circle id="star89" cx="154.317613" cy="227.848032" r="1.851166" style="fill:#f4f1de;fill-opacity:0.779399" />
+    </g>
+  </g>
+  <g id="layerLand" inkscape:groupmode="layer" inkscape:label="Land">
+    <path id="ridgeFar" inkscape:connector-curvature="0" style="fill:#16414a;fill-opacity:1.000000;stroke:none" d="M 0.000000,600.000000 L 0.000000,390.000000 L 40.000000,325.179589 L 80.000000,386.520406 L 120.000000,348.942703 L 160.000000,383.256479 L 200.000000,321.329515 L 240.000000,346.693762 L 280.000000,346.194338 L 320.000000,375.437949 L 360.000000,366.306936 L 400.000000,340.265350 L 440.000000,372.457537 L 480.000000,382.476641 L 520.000000,325.759135 L 560.000000,347.094477 L 600.000000,318.564115 L 640.000000,310.820401 L 680.000000,360.873870 L 720.000000,327.847674 L 760.000000,364.192764 L 800.000000,329.507362 L 840.000000,342.621428 L 880.000000,315.143954 L 920.000000,341.404760 L 960.000000,388.955464 L 960.000000,600.000000 Z" />
+    <path id="ridgeNear" inkscape:connector-curvature="0" style="fill:#0f3238;fill-opacity:1.000000;stroke:none" d="M 0.000000,600.000000 L 0.000000,450.000000 L 30.000000,408.613505 L 60.000000,403.635404 L 90.000000,436.814219 L 120.000000,412.609271 L 150.000000,444.891768 L 180.000000,414.470104 L 210.000000,406.793865 L 240.000000,422.513747 L 270.000000,395.662710 L 300.000000,436.234262 L 330.000000,403.208195 L 360.000000,405.563231 L 390.000000,410.366397 L 420.000000,449.170715 L 450.000000,422.075916 L 480.000000,431.972696 L 510.000000,396.207013 L 540.000000,432.713047 L 570.000000,404.682170 L 600.000000,406.591002 L 630.000000,434.785314 L 660.000000,448.858898 L 690.000000,402.389505 L 720.000000,437.502752 L 750.000000,433.642841 L 780.000000,442.604284 L 810.000000,421.795342 L 840.000000,390.501397 L 870.000000,435.271650 L 900.000000,445.143308 L 930.000000,399.084414 L 960.000000,430.978546 L 960.000000,600.000000 Z" />
+    <g id="trees">
+      <polygon id="tree0" points="296.02430,407.38825 318.39985,493.44809 273.64874,493.44809" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree3" points="340.77480,400.22946 367.24034,502.01999 314.30927,502.01999" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree6" points="94.76326,376.48222 122.11971,481.69932 67.40682,481.69932" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree7" points="353.15180,440.83989 365.99716,490.24512 340.30645,490.24512" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree8" points="889.08145,391.13774 916.53703,496.73612 861.62587,496.73612" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree9" points="773.36409,442.44470 788.94973,502.38946 757.77845,502.38946" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree12" points="650.40583,431.00059 667.49375,496.72335 633.31791,496.72335" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree13" points="838.69761,425.24453 860.65199,509.68445 816.74323,509.68445" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree14" points="851.21074,397.87773 871.48425,475.85278 830.93722,475.85278" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree15" points="110.44435,379.72672 136.79791,481.08655 84.09079,481.08655" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree16" points="823.20234,377.67072 849.90399,480.36938 796.50069,480.36938" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree19" points="320.28207,419.72379 334.61250,474.84082 305.95164,474.84082" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree20" points="849.96318,385.36216 875.98916,485.46206 823.93721,485.46206" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree21" points="202.42957,396.55134 224.36880,480.93299 180.49034,480.93299" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree22" points="53.90099,443.00813 66.64737,492.03265 41.15462,492.03265" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree23" points="165.32233,408.65481 183.89161,480.07510 146.75306,480.07510" style="fill:#0d2b2a;fill-opacity:1" />
+      <polygon id="tree24" points="296.19715,408.13162 313.35744,474.13274 279.03686,474.13274" style="fill:#0d2b2a;fill-opacity:1" />
+    </g>
+    <rect id="ground" x="0.000000" y="500.000000" width="960.000000" height="100.000000" style="fill:#0a2224;fill-opacity:1.000000" />
+  </g>
+  <g id="layerForge" inkscape:groupmode="layer" inkscape:label="Forge">
+    <ellipse id="glow" cx="486.000000" cy="440.000000" rx="190.000000" ry="150.000000" style="fill:url(#fireGlow)" />
+    <g id="smoke">
+      <circle id="smoke0" cx="570.945026" cy="316.658601" r="10.426084" style="fill:#c9d6df;fill-opacity:0.340000" />
+      <circle id="smoke1" cx="583.572113" cy="287.859374" r="13.141742" style="fill:#c9d6df;fill-opacity:0.310000" />
+      <circle id="smoke2" cx="585.224438" cy="264.748499" r="18.521184" style="fill:#c9d6df;fill-opacity:0.280000" />
+      <circle id="smoke3" cx="599.261733" cy="233.301853" r="20.023068" style="fill:#c9d6df;fill-opacity:0.250000" />
+      <circle id="smoke4" cx="604.527236" cy="208.908947" r="26.512259" style="fill:#c9d6df;fill-opacity:0.220000" />
+      <circle id="smoke5" cx="614.121772" cy="185.425248" r="28.040341" style="fill:#c9d6df;fill-opacity:0.190000" />
+      <circle id="smoke6" cx="624.905636" cy="155.461231" r="32.522567" style="fill:#c9d6df;fill-opacity:0.160000" />
+      <circle id="smoke7" cx="637.171207" cy="128.834431" r="35.879737" style="fill:#c9d6df;fill-opacity:0.130000" />
+      <circle id="smoke8" cx="645.188724" cy="106.042820" r="39.166483" style="fill:#c9d6df;fill-opacity:0.100000" />
+    </g>
+    <g id="hut" transform="translate(380.000000,330.000000)">
+      <rect id="chimney" x="170.000000" y="-14.000000" width="26.000000" height="60.000000" style="fill:#1c2b33;stroke:#0b141b;stroke-width:3.000000" />
+      <polygon id="roof" points="-18.000000,60.000000 110.000000,-6.000000 238.000000,60.000000" style="fill:#24404a;stroke:#0b141b;stroke-width:3.000000;stroke-linejoin:round" />
+      <rect id="wall" x="0.000000" y="60.000000" width="220.000000" height="112.000000" style="fill:#1c2b33;stroke:#0b141b;stroke-width:3.000000" />
+      <rect id="door" x="30.000000" y="92.000000" width="58.000000" height="80.000000" rx="29.000000" ry="29.000000" style="fill:#ff8a1f;stroke:#0b141b;stroke-width:3.000000" />
+      <rect id="doorCore" x="42.000000" y="112.000000" width="34.000000" height="60.000000" rx="17.000000" ry="17.000000" style="fill:#ffd27a;fill-opacity:0.900000" />
+      <rect id="window" x="130.000000" y="96.000000" width="54.000000" height="40.000000" style="fill:#ffb347;stroke:#0b141b;stroke-width:3.000000" />
+      <line id="windowBarV" x1="157.000000" y1="96.000000" x2="157.000000" y2="136.000000" style="stroke:#0b141b;stroke-width:3.000000" />
+      <line id="windowBarH" x1="130.000000" y1="116.000000" x2="184.000000" y2="116.000000" style="stroke:#0b141b;stroke-width:3.000000" />
+    </g>
+    <g id="embers">
+      <rect id="ember0" x="529.261288" y="379.874551" width="1.827336" height="1.994216" transform="rotate(8.3390)" style="fill:#ffb347;fill-opacity:0.451017" />
+      <rect id="ember1" x="539.104445" y="447.208166" width="3.131261" height="2.703157" transform="rotate(27.6548)" style="fill:#ffb347;fill-opacity:0.414423" />
+      <rect id="ember2" x="493.515560" y="400.580403" width="3.159746" height="2.801053" transform="rotate(4.3266)" style="fill:#ffb347;fill-opacity:0.631516" />
+      <rect id="ember3" x="499.735331" y="400.201000" width="2.948737" height="3.711719" transform="rotate(76.0367)" style="fill:#ffb347;fill-opacity:0.941242" />
+      <rect id="ember4" x="522.237702" y="381.924564" width="2.220881" height="2.734648" transform="rotate(88.9369)" style="fill:#ffb347;fill-opacity:0.767947" />
+      <rect id="ember5" x="431.929286" y="374.785480" width="2.332594" height="3.308048" transform="rotate(67.2266)" style="fill:#ffb347;fill-opacity:0.450710" />
+      <rect id="ember6" x="466.353283" y="419.591072" width="2.763501" height="2.628640" transform="rotate(62.9387)" style="fill:#ffb347;fill-opacity:0.440031" />
+      <rect id="ember7" x="476.779049" y="369.532724" width="3.287345" height="2.673335" transform="rotate(45.2784)" style="fill:#ffb347;fill-opacity:0.786219" />
+      <rect id="ember8" x="446.060102" y="427.128715" width="3.136627" height="2.613051" transform="rotate(75.6039)" style="fill:#ffb347;fill-opacity:0.587574" />
+      <rect id="ember9" x="473.350955" y="426.992849" width="1.944819" height="2.471732" transform="rotate(40.6107)" style="fill:#ffb347;fill-opacity:0.891996" />
+      <rect id="ember10" x="431.233909" y="411.870346" width="3.968407" height="3.010696" transform="rotate(47.8108)" style="fill:#ffb347;fill-opacity:0.425323" />
+      <rect id="ember11" x="455.630522" y="434.620257" width="3.337752" height="2.823861" transform="rotate(43.2906)" style="fill:#ffb347;fill-opacity:0.799292" />
+      <rect id="ember12" x="468.747392" y="366.572309" width="2.152235" height="3.833984" transform="rotate(52.6443)" style="fill:#ffb347;fill-opacity:0.517739" />
+      <rect id="ember13" x="483.720020" y="373.517449" width="3.172572" height="3.165869" transform="rotate(47.0783)" style="fill:#ffb347;fill-opacity:0.561787" />
+      <rect id="ember14" x="536.182437" y="403.468453" width="2.065905" height="1.575342" transform="rotate(25.0295)" style="fill:#ffb347;fill-opacity:0.818514" />
+      <rect id="ember15" x="488.900062" y="367.816614" width="3.709771" height="1.713753" transform="rotate(69.3571)" style="fill:#ffb347;fill-opacity:0.705991" />
+      <rect id="ember16" x="491.762454" y="422.395901" width="2.989579" height="3.415346" transform="rotate(33.9785)" style="fill:#ffb347;fill-opacity:0.704180" />
+      <rect id="ember17" x="511.400222" y="387.267116" width="2.391396" height="2.279390" transform="rotate(31.6636)" style="fill:#ffb347;fill-opacity:0.752400" />
+      <rect id="ember18" x="439.172027" y="412.754273" width="2.513596" height="2.683473" transform="rotate(65.8082)" style="fill:#ffb347;fill-opacity:0.599869" />
+      <rect id="ember19" x="532.888111" y="374.445162" width="2.542716" height="2.879314" transform="rotate(24.5511)" style="fill:#ffb347;fill-opacity:0.560450" />
+      <rect id="ember20" x="491.934362" y="370.385850" width="2.223440" height="2.495343" transform="rotate(30.1195)" style="fill:#ffb347;fill-opacity:0.568282" />
+      <rect id="ember21" x="460.370367" y="418.614324" width="1.776844" height="1.542489" transform="rotate(75.0606)" style="fill:#ffb347;fill-opacity:0.581026" />
+    </g>
+  </g>
+</svg>

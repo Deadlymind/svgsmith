@@ -1,0 +1,197 @@
+import { parseSvg, serializeSvg } from "./parse";
+
+export type SanitizeReport = {
+  /** <script> and other elements that can run code or embed another document. */
+  scripts: number;
+  /** Event handler attributes such as onload and onclick. */
+  handlers: number;
+  /** Links to files outside the SVG: remote images, external <use> targets, CSS imports and url() values. */
+  external: number;
+};
+
+export const EMPTY_REPORT: SanitizeReport = { scripts: 0, handlers: 0, external: 0 };
+
+export function reportTotal(report: SanitizeReport): number {
+  return report.scripts + report.handlers + report.external;
+}
+
+export function describeReport(report: SanitizeReport): string {
+  const parts: string[] = [];
+  if (report.scripts) parts.push(`${report.scripts} script${report.scripts === 1 ? "" : "s"} or embedded document${report.scripts === 1 ? "" : "s"}`);
+  if (report.handlers) parts.push(`${report.handlers} event handler${report.handlers === 1 ? "" : "s"}`);
+  if (report.external) parts.push(`${report.external} external reference${report.external === 1 ? "" : "s"}`);
+  return parts.join(", ");
+}
+
+/** Elements that execute code, embed other documents, or pull in outside resources. */
+const BLOCKED_ELEMENTS = new Set([
+  "script",
+  "iframe",
+  "frame",
+  "frameset",
+  "object",
+  "embed",
+  "applet",
+  "link",
+  "meta",
+  "base",
+  "audio",
+  "video",
+  "source",
+  "track",
+  "form",
+  "handler",
+  "listener",
+]);
+
+/**
+ * Attributes of HTML elements (inside <foreignObject>) that load or send something. SVG does not
+ * use them, so they are removed wherever they appear. xml:base is here because it would turn the
+ * local #references of a file into remote ones.
+ */
+const REMOTE_ATTRIBUTES = new Set([
+  "srcset",
+  "poster",
+  "background",
+  "action",
+  "formaction",
+  "ping",
+  "data",
+  "srcdoc",
+  "manifest",
+  "codebase",
+  "lowsrc",
+  "dynsrc",
+  "base",
+]);
+
+const ANIMATION_ELEMENTS = new Set(["animate", "set", "animatetransform", "animatemotion"]);
+const SAFE_IMAGE_DATA = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp)[;,]/i;
+const SAFE_LINK = /^(?:https?:|mailto:|tel:)/i;
+
+/** Browsers ignore whitespace and control characters inside a URL scheme, so they are dropped before testing. */
+function compact(url: string): string {
+  let out = "";
+  for (const char of url) if (char.charCodeAt(0) > 0x20) out += char;
+  return out;
+}
+
+function isLocalUrl(value: string): boolean {
+  return compact(value).startsWith("#");
+}
+
+/** Rewrites CSS so that only same-document url(#id) values and embedded bitmap data survive. */
+function cleanCss(css: string, report: SanitizeReport): string {
+  let out = css.replace(/@import\b[^;]*;?/gi, () => {
+    report.external += 1;
+    return "";
+  });
+  out = out.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi, (whole, a?: string, b?: string, c?: string) => {
+    const target = (a ?? b ?? c ?? "").trim();
+    if (isLocalUrl(target) || SAFE_IMAGE_DATA.test(compact(target))) return whole;
+    report.external += 1;
+    return "none";
+  });
+  // Legacy script hooks in CSS. No current browser runs them, but they have no place in an SVG.
+  out = out.replace(/expression\s*\(|-moz-binding\s*:|behavior\s*:/gi, (whole) => {
+    report.scripts += 1;
+    return `removed-${whole.replace(/[^a-z-]/gi, "")}`;
+  });
+  return out;
+}
+
+function sanitizeElement(el: Element, report: SanitizeReport) {
+  const tag = el.localName.toLowerCase();
+  for (const attr of Array.from(el.attributes)) {
+    const name = attr.localName.toLowerCase();
+    const value = attr.value;
+    if (name.startsWith("on")) {
+      el.removeAttributeNode(attr);
+      report.handlers += 1;
+      continue;
+    }
+    if (REMOTE_ATTRIBUTES.has(name)) {
+      el.removeAttributeNode(attr);
+      report.external += 1;
+      continue;
+    }
+    if (name === "href" || name === "src") {
+      const url = compact(value);
+      const keep =
+        url === "" ||
+        url.startsWith("#") ||
+        ((tag === "image" || tag === "feimage") && SAFE_IMAGE_DATA.test(url)) ||
+        (tag === "a" && SAFE_LINK.test(url));
+      if (!keep) {
+        el.removeAttributeNode(attr);
+        if (/^(?:javascript|vbscript):/i.test(url)) report.scripts += 1;
+        else report.external += 1;
+      }
+      continue;
+    }
+    if (name === "style") {
+      const cleaned = cleanCss(value, report);
+      if (cleaned !== value) attr.value = cleaned;
+      continue;
+    }
+    if (/url\(/i.test(value)) {
+      const before = report.external;
+      cleanCss(value, report);
+      if (report.external !== before) el.removeAttributeNode(attr);
+    }
+  }
+}
+
+/**
+ * Removes everything in an SVG that could run code or load something from outside the file:
+ * scripts, event handlers, embedded documents, remote images, external <use> targets, CSS
+ * imports and non-local url() values, DOCTYPE entity declarations and stylesheet instructions.
+ * The markup is returned untouched when there was nothing to remove.
+ */
+export function sanitizeSvg(svg: string): { svg: string; report: SanitizeReport } {
+  const parsed = parseSvg(svg);
+  const report: SanitizeReport = { scripts: 0, handlers: 0, external: 0 };
+  if (!parsed.ok) return { svg, report };
+  const { doc } = parsed;
+
+  if (doc.doctype) {
+    // An internal subset can declare entities that expand to arbitrary markup.
+    if (/<!DOCTYPE[^>[]*\[/i.test(svg)) report.external += 1;
+    doc.doctype.remove();
+  }
+
+  const doomed: Node[] = [];
+  const walker = doc.createTreeWalker(doc, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_PROCESSING_INSTRUCTION);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.PROCESSING_INSTRUCTION_NODE) {
+      doomed.push(node);
+      report.external += 1;
+      continue;
+    }
+    const el = node as Element;
+    const tag = el.localName.toLowerCase();
+    if (BLOCKED_ELEMENTS.has(tag)) {
+      doomed.push(el);
+      report.scripts += 1;
+      continue;
+    }
+    if (ANIMATION_ELEMENTS.has(tag)) {
+      // An animation can write a script URL into href, or set an event handler, after loading.
+      const target = (el.getAttribute("attributeName") ?? "").trim().toLowerCase();
+      if (target === "href" || target === "xlink:href" || target.startsWith("on")) {
+        doomed.push(el);
+        report.scripts += 1;
+        continue;
+      }
+    }
+    sanitizeElement(el, report);
+    if (tag === "style" && el.textContent) {
+      const cleaned = cleanCss(el.textContent, report);
+      if (cleaned !== el.textContent) el.textContent = cleaned;
+    }
+  }
+  for (const node of doomed) node.parentNode?.removeChild(node);
+
+  if (reportTotal(report) === 0) return { svg, report };
+  return { svg: serializeSvg(doc), report };
+}

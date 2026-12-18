@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generator: sample icon for SVGSmith -->
+<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
+	 width="24px" height="24px" viewBox="0 0 24 24" enable-background="new 0 0 24 24" xml:space="preserve">
+<style type="text/css">
+	.st0{fill:none;stroke:#0F766E;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;}
+	.st1{fill:#F97316;stroke:#0F766E;stroke-width:1.5;stroke-linejoin:round;}
+	.st2{fill:none;stroke:#0F766E;stroke-width:1.5;stroke-linecap:round;stroke-dasharray:0.5000,2.5000;}
+</style>
+<title>Pen tool</title>
+<g id="pen_tool">
+	<g>
+		<path class="st0" d="M11.9999995,3.0000000 L16.5000000,10.2500000 C17.2500000,13.7500000 16.2500000,16.5000000 14.5000000,18.0000000 L9.5000000,18.0000000 C7.7500000,16.5000000 6.7500000,13.7500000 7.5000000,10.2500000 L11.9999995,3.0000000 z"/>
+		<line class="st0" x1="12.0000000" y1="3.0000000" x2="12.0000000" y2="11.2500000"/>
+		<circle class="st1" cx="12.0000000" cy="12.7500000" r="1.5000000"/>
+	</g>
+	<g>
+		<rect x="8.5000000" y="18.0000000" class="st0" width="7.0000000" height="3.0000000"/>
+		<path class="st2" d="M3.0000000,21.0000000 C5.5000000,20.2500000 6.5000000,19.5000000 8.5000000,19.5000000"/>
+		<path class="st2" d="M21.0000000,21.0000000 C18.5000000,20.2500000 17.5000000,19.5000000 15.5000000,19.5000000"/>
+	</g>
+</g>
+</svg>

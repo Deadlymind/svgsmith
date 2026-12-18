@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with a vector editor (sample file for SVGSmith) -->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns:dc="http://purl.org/dc/elements/1.1/"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   version="1.1"
+   id="svg2"
+   width="512px"
+   height="512px"
+   viewBox="0 0 512 512"
+   enable-background="new 0 0 512 512"
+   xml:space="preserve"
+   sodipodi:docname="anvil-badge.svg"
+   inkscape:version="1.2">
+  <title id="title4">Anvil badge</title>
+  <desc id="desc6">Created with a vector editor</desc>
+  <metadata id="metadata8">
+    <rdf:RDF>
+      <cc:Work rdf:about="">
+        <dc:format>image/svg+xml</dc:format>
+        <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+        <dc:title>Anvil badge</dc:title>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <sodipodi:namedview
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1"
+     inkscape:zoom="1.4142136"
+     inkscape:cx="256.00000"
+     inkscape:cy="256.00000"
+     id="namedview10" />
+  <defs id="defs12">
+    <linearGradient id="linearGradientSteel" x1="0.000000" y1="0.000000" x2="0.000000" y2="1.000000">
+      <stop id="stop14" offset="0.000000" style="stop-color:#5b6b7a;stop-opacity:1.000000" />
+      <stop id="stop16" offset="1.000000" style="stop-color:#27323d;stop-opacity:1.000000" />
+    </linearGradient>
+    <linearGradient id="linearGradientUnused" x1="0" y1="0" x2="1" y2="0">
+      <stop id="stop18" offset="0" style="stop-color:#ff0000" />
+      <stop id="stop20" offset="1" style="stop-color:#0000ff" />
+    </linearGradient>
+    <radialGradient id="radialGradientGlow" cx="0.500000" cy="0.500000" r="0.500000">
+      <stop id="stop22" offset="0.000000" style="stop-color:#ffd27a;stop-opacity:0.950000" />
+      <stop id="stop24" offset="1.000000" style="stop-color:#ff7a18;stop-opacity:0.000000" />
+    </radialGradient>
+  </defs>
+  <!-- Background disc -->
+  <g id="layer1" inkscape:label="Background" inkscape:groupmode="layer" transform="translate(0.000000,0.000000)">
+    <g id="g26">
+      <circle id="circle28" cx="256.000000" cy="256.000000" r="240.000000" style="fill:#12202b;fill-opacity:1;stroke:#1fb5a8;stroke-width:12.000000;stroke-miterlimit:4;stroke-dasharray:none" />
+      <circle id="circle30" cx="256.000000" cy="256.000000" r="214.000000" style="fill:none;stroke:#1fb5a8;stroke-width:2.500000;stroke-opacity:0.450000;stroke-dasharray:4.000000,9.000000" />
+    </g>
+  </g>
+  <!-- Anvil -->
+  <g id="layer2" inkscape:label="Anvil" inkscape:groupmode="layer">
+    <g id="g32" transform="translate(16.000000,34.000000)">
+      <g id="g34" transform="scale(1.000000)">
+        <ellipse id="ellipse36" cx="240.000000" cy="216.500000" rx="96.000000" ry="96.000000" style="fill:url(#radialGradientGlow)" />
+        <path
+           id="path38"
+           inkscape:connector-curvature="0"
+           sodipodi:nodetypes="cccccccccccccc"
+           style="fill:url(#linearGradientSteel);fill-rule:nonzero;stroke:#0b141b;stroke-width:6.000000;stroke-linejoin:round"
+           d="M 96.000000,224.000000 L 300.000000,224.000000 C 336.000000,224.000000 364.000000,232.000000 392.000000,252.000000 C 364.000000,272.000000 336.000000,280.000000 300.000000,280.000000 L 272.000000,280.000000 C 266.000000,312.000000 276.000000,338.000000 300.000000,356.000000 L 300.000000,364.000000 L 160.000000,364.000000 L 160.000000,356.000000 C 184.000000,338.000000 194.000000,312.000000 188.000000,280.000000 L 152.000000,280.000000 C 120.000000,280.000000 102.000000,258.000000 96.000000,224.000000 Z" />
+        <rect id="rect40" x="140.000000" y="364.000000" width="180.000000" height="34.000000" rx="6.000000" ry="6.000000" style="fill:#27323d;stroke:#0b141b;stroke-width:6.000000;stroke-linejoin:round" />
+        <polygon id="polygon42" points="110.000000,224.000000 290.000000,224.000000 290.000000,236.000000 118.000000,236.000000" style="fill:#8fa3b5;fill-opacity:0.550000" />
+      </g>
+    </g>
+    <!-- The path being forged, with its control handles -->
+    <g id="g44">
+      <path id="path46" inkscape:connector-curvature="0" style="fill:none;stroke:#ff8a1f;stroke-width:9.000000;stroke-linecap:round" d="M 150.000000,246.000000 C 196.000000,170.000000 300.000000,300.000000 352.000000,222.000000" />
+      <line id="line48" x1="150.000000" y1="246.000000" x2="196.000000" y2="170.000000" style="stroke:#e8f4f3;stroke-width:2.000000" />
+      <line id="line50" x1="352.000000" y1="222.000000" x2="300.000000" y2="300.000000" style="stroke:#e8f4f3;stroke-width:2.000000" />
+      <rect id="rect52" x="142.000000" y="238.000000" width="16.000000" height="16.000000" style="fill:#e8f4f3;stroke:#12202b;stroke-width:2.000000" />
+      <rect id="rect54" x="344.000000" y="214.000000" width="16.000000" height="16.000000" style="fill:#e8f4f3;stroke:#12202b;stroke-width:2.000000" />
+      <ellipse id="ellipse56" cx="196.000000" cy="170.000000" rx="7.000000" ry="7.000000" style="fill:#1fb5a8;stroke:#e8f4f3;stroke-width:2.000000" />
+      <ellipse id="ellipse58" cx="300.000000" cy="300.000000" rx="7.000000" ry="7.000000" style="fill:#1fb5a8;stroke:#e8f4f3;stroke-width:2.000000" />
+    </g>
+    <g id="g60" inkscape:label="Sparks">
+      <path
+         id="spark0"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:3.97047;stroke-linecap:round;stroke-opacity:0.932850"
+         d="M 254.890692,206.975098 L 254.233064,181.172394" />
+      <path
+         id="spark1"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:4.02321;stroke-linecap:round;stroke-opacity:0.752646"
+         d="M 253.040084,215.183348 L 251.052928,191.473331" />
+      <path
+         id="spark2"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:4.21062;stroke-linecap:round;stroke-opacity:0.856688"
+         d="M 258.157912,201.363989 L 259.075746,180.464764" />
+      <path
+         id="spark3"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:3.38775;stroke-linecap:round;stroke-opacity:0.719633"
+         d="M 281.254391,223.167918 L 292.912581,210.550604" />
+      <path
+         id="spark4"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:3.92962;stroke-linecap:round;stroke-opacity:0.738288"
+         d="M 249.450521,214.801160 L 244.844616,189.696043" />
+      <path
+         id="spark5"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:3.15283;stroke-linecap:round;stroke-opacity:0.830398"
+         d="M 222.693410,215.249142 L 202.097701,193.451163" />
+      <path
+         id="spark6"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:5.13301;stroke-linecap:round;stroke-opacity:0.683577"
+         d="M 274.183464,220.579837 L 289.381448,195.572164" />
+      <path
+         id="spark7"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:3.86034;stroke-linecap:round;stroke-opacity:0.809502"
+         d="M 289.233529,216.724726 L 302.578839,203.161873" />
+      <path
+         id="spark8"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:4.66086;stroke-linecap:round;stroke-opacity:0.723119"
+         d="M 230.805826,223.982108 L 208.701208,200.716102" />
+      <path
+         id="spark9"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:3.69178;stroke-linecap:round;stroke-opacity:0.786750"
+         d="M 286.578108,232.701345 L 314.125384,216.666852" />
+      <path
+         id="spark10"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:2.46670;stroke-linecap:round;stroke-opacity:0.839844"
+         d="M 276.815527,212.832714 L 290.885520,187.371987" />
+      <path
+         id="spark11"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:5.15312;stroke-linecap:round;stroke-opacity:0.742686"
+         d="M 291.351675,227.819585 L 313.659878,213.507411" />
+      <path
+         id="spark12"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:4.40022;stroke-linecap:round;stroke-opacity:0.738744"
+         d="M 258.998998,210.259165 L 259.835489,199.035050" />
+      <path
+         id="spark13"
+         inkscape:connector-curvature="0"
+         style="fill:none;stroke:#ffb347;stroke-width:3.24347;stroke-linecap:round;stroke-opacity:0.929080"
+         d="M 234.715367,217.335761 L 221.522980,196.780300" />
+    </g>
+    <g id="g62" display="none">
+      <rect id="rect64" x="0" y="0" width="512" height="512" style="fill:#ff00ff" />
+    </g>
+  </g>
+</svg>

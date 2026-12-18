@@ -1,0 +1,7 @@
+# Security headers for hosts that read this file (Netlify, Cloudflare Pages).
+# The app works without them. They add a second layer: even if something went wrong,
+# the page could not send data to, or load anything from, another origin.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
