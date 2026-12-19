@@ -38,7 +38,9 @@ export async function buildZip(files: ZipEntry[]): Promise<Blob> {
 
 /** "logo.svg" becomes "logo"; anything unsafe in a file name becomes a dash. */
 export function baseName(name: string): string {
-  const base = name.replace(/\.[a-z0-9]+$/i, "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").trim();
+  // Only the SVG ending and a ".min" before it are dropped: "v1.2" keeps its ".2", and "logo.min.svg" no
+  // longer comes back as "logo.min.min.svg".
+  const base = name.replace(/\.svgz?$/i, "").replace(/\.min$/i, "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").trim();
   return base === "" ? "image" : base;
 }
 

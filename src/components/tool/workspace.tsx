@@ -226,7 +226,8 @@ export function Workspace() {
     try {
       const ready = files.flatMap((file) => {
         const result = outcomes[file.id];
-        return result && result.status === "ok" && result.source === file.source ? [{ file, result }] : [];
+        // Also made with the settings in use now: right after a change the ZIP mixed old and new results.
+        return result && result.status === "ok" && result.source === file.source && result.settings === settings ? [{ file, result }] : [];
       });
       if (ready.length === 0) {
         toast.error("There is nothing to download yet.");

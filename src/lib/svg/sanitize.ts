@@ -66,7 +66,10 @@ const REMOTE_ATTRIBUTES = new Set([
 ]);
 
 const ANIMATION_ELEMENTS = new Set(["animate", "set", "animatetransform", "animatemotion"]);
-const SAFE_IMAGE_DATA = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp)[;,]/i;
+// An SVG used as a picture cannot run scripts or load anything, so it is as safe here as a PNG.
+const SAFE_IMAGE_DATA = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml)[;,]/i;
+// A font embedded in the file is not an external reference: stripping it changed how the text looks.
+const SAFE_FONT_DATA = /^data:(?:font\/[a-z0-9.+-]+|application\/(?:x-)?font-[a-z0-9.+-]+|application\/vnd\.ms-fontobject)[;,]/i;
 const SAFE_LINK = /^(?:https?:|mailto:|tel:)/i;
 
 /** Browsers ignore whitespace and control characters inside a URL scheme, so they are dropped before testing. */
@@ -88,12 +91,13 @@ function cleanCss(css: string, report: SanitizeReport): string {
   });
   out = out.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi, (whole, a?: string, b?: string, c?: string) => {
     const target = (a ?? b ?? c ?? "").trim();
-    if (isLocalUrl(target) || SAFE_IMAGE_DATA.test(compact(target))) return whole;
+    if (isLocalUrl(target) || SAFE_IMAGE_DATA.test(compact(target)) || SAFE_FONT_DATA.test(compact(target))) return whole;
     report.external += 1;
     return "none";
   });
   // Legacy script hooks in CSS. No current browser runs them, but they have no place in an SVG.
-  out = out.replace(/expression\s*\(|-moz-binding\s*:|behavior\s*:/gi, (whole) => {
+  // Only the property named exactly "behavior": scroll-behavior is ordinary CSS.
+  out = out.replace(/expression\s*\(|-moz-binding\s*:|(?<![\w-])behavior\s*:/gi, (whole) => {
     report.scripts += 1;
     return `removed-${whole.replace(/[^a-z-]/gi, "")}`;
   });

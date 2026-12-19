@@ -45,15 +45,20 @@ export function loadSvgo() {
   return svgo;
 }
 
+const COORDINATE_PLUGINS = new Set(["convertPathData", "convertTransform", "cleanupListOfValues", "convertShapeToPath", "mergePaths"]);
+
 export function buildConfig(settings: Settings): Config {
   const plugins: PluginConfig[] = [];
   for (const plugin of PLUGINS) {
     if (!settings.plugins[plugin.id]) continue;
-    plugins.push({ name: plugin.id } as PluginConfig);
+    // The precision is for coordinates. Given to every plugin at once it also rounded opacity, stroke width
+    // and gradient offsets: at 0 a group with opacity .4 was deleted as invisible.
+    if (COORDINATE_PLUGINS.has(plugin.id)) plugins.push({ name: plugin.id, params: { floatPrecision: settings.precision } } as PluginConfig);
+    else if (plugin.id === "cleanupNumericValues") plugins.push({ name: plugin.id, params: { floatPrecision: Math.max(settings.precision, 3) } } as PluginConfig);
+    else plugins.push({ name: plugin.id } as PluginConfig);
   }
   return {
     multipass: settings.multipass,
-    floatPrecision: settings.precision,
     plugins,
     js2svg: settings.pretty ? { pretty: true, indent: 2 } : { pretty: false },
   };

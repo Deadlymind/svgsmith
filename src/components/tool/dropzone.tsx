@@ -10,7 +10,11 @@ export const ACCEPT = ".svg,image/svg+xml";
 
 /** Reads dropped or chosen files as text. Anything that is not SVG is filtered out later, by content. */
 export async function readFiles(files: File[]): Promise<{ name: string; text: string }[]> {
-  return Promise.all(files.map(async (file) => ({ name: file.name || "untitled.svg", text: await file.text() })));
+  // One unreadable item (a folder dropped with the files) must not throw the readable ones away.
+  const read = await Promise.allSettled(files.map(async (file) => ({ name: file.name || "untitled.svg", text: await file.text() })));
+  const ok = read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  if (files.length > 0 && ok.length === 0) throw new Error("Those files could not be read.");
+  return ok;
 }
 
 interface DropzoneProps {

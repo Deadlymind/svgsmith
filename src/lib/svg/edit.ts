@@ -291,11 +291,12 @@ export function changeStrokeWidth(source: string, mode: "multiply" | "set", amou
         if (next !== el.textContent) el.textContent = next;
       }
     }
-    if (count === 0) {
-      if (!hasStroke) throw new Error("This SVG has no strokes to change.");
-      // Every stroke uses the default width of 1; a width on the root is inherited by all of them.
+    if (count === 0 && !hasStroke) throw new Error("This SVG has no strokes to change.");
+    // Strokes without a width of their own use the default of 1; a width on the root is inherited by all of
+    // them. This also holds when other strokes do have a width: they used to be the only ones changed.
+    if (hasStroke && !root.hasAttribute("stroke-width") && !/(^|;)\s*stroke-width\s*:/i.test(root.getAttribute("style") ?? "")) {
       root.setAttribute("stroke-width", num(change(1)));
-      count = 1;
+      count += 1;
     }
   });
   return { svg, count };
