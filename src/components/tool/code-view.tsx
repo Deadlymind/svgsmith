@@ -36,8 +36,8 @@ export function CodeView({ file, outcome, good, onChange, className }: CodeViewP
   };
 
   return (
-    <div className={cn("grid min-h-0 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]", className)}>
-      <div className="flex min-h-0 flex-col gap-2">
+    <div className={cn("grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]", className)}>
+      <div className="flex min-h-0 min-w-0 flex-col gap-2">
         <div className="flex items-center gap-2">
           <div className="flex rounded-lg border bg-muted/50 p-0.5" role="radiogroup" aria-label="Which markup to show">
             {(
@@ -88,7 +88,7 @@ export function CodeView({ file, outcome, good, onChange, className }: CodeViewP
         )}
       </div>
 
-      <div className="flex min-h-0 flex-col gap-2">
+      <div className="flex min-h-0 min-w-0 flex-col gap-2">
         <div className="flex h-[30px] items-center justify-between gap-2">
           <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Live preview · {pane === "output" ? "optimised" : "source"}</span>
           {error && good && <span className="text-xs text-ember">Showing the last valid version</span>}
