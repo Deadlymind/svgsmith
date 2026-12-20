@@ -84,7 +84,16 @@ function isLocalUrl(value: string): boolean {
 }
 
 /** Rewrites CSS so that only same-document url(#id) values and embedded bitmap data survive. */
-function cleanCss(css: string, report: SanitizeReport): string {
+/** `@\69mport` and `u\72l(` are `@import` and `url(` to a browser: undo escaped letters before filtering. */
+function decodeCssEscapes(css: string): string {
+  return css.replace(/\\(?:([0-9a-f]{1,6})[ \t\n\r\f]?|([\s\S]))/gi, (whole, hex?: string, char?: string) => {
+    const decoded = hex !== undefined ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)) : (char ?? "");
+    return /^[a-z]$/i.test(decoded) ? decoded : whole;
+  });
+}
+
+function cleanCss(input: string, report: SanitizeReport): string {
+  const css = decodeCssEscapes(input);
   let out = css.replace(/@import\b[^;]*;?/gi, () => {
     report.external += 1;
     return "";
@@ -138,7 +147,7 @@ function sanitizeElement(el: Element, report: SanitizeReport) {
       if (cleaned !== value) attr.value = cleaned;
       continue;
     }
-    if (/url\(/i.test(value)) {
+    if (/url\(/i.test(decodeCssEscapes(value))) {
       const before = report.external;
       cleanCss(value, report);
       if (report.external !== before) el.removeAttributeNode(attr);

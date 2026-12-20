@@ -229,6 +229,15 @@ export function Workspace() {
         // Also made with the settings in use now: right after a change the ZIP mixed old and new results.
         return result && result.status === "ok" && result.source === file.source && result.settings === settings ? [{ file, result }] : [];
       });
+      // A file still being optimised would be left out of the ZIP while the toast counted it.
+      const pending = files.some((file) => {
+        const result = outcomes[file.id];
+        return !result || result.source !== file.source || result.settings !== settings;
+      });
+      if (pending) {
+        toast.info("Still optimising. Try again in a moment.");
+        return;
+      }
       if (ready.length === 0) {
         toast.error("There is nothing to download yet.");
         return;

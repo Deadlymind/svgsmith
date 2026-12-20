@@ -6,6 +6,7 @@ import { FolderOpen, Shapes } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { setPending } from "@/lib/pending";
+import { decodeSvgBytes } from "@/lib/svg/parse";
 import { cn } from "@/lib/utils";
 
 /** The landing page drop area. It reads the files and hands them to the tool on the next page. */
@@ -17,7 +18,11 @@ export function HeroDropzone() {
   const open = async (files: File[]) => {
     if (files.length === 0) return;
     try {
-      setPending(await Promise.all(files.map(async (file) => ({ name: file.name || "untitled.svg", text: await file.text() }))));
+      // One unreadable item (a folder dropped with the files) must not throw the readable ones away.
+      const read = await Promise.allSettled(files.map(async (file) => ({ name: file.name || "untitled.svg", text: decodeSvgBytes(new Uint8Array(await file.arrayBuffer())) })));
+      const ok = read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      if (ok.length === 0) throw new Error("unreadable");
+      setPending(ok);
       router.push("/optimize/");
     } catch {
       toast.error("Those files could not be read.");

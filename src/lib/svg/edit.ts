@@ -61,10 +61,11 @@ function visitCss(css: string, pattern: RegExp, visit: ColorVisitor): string {
   });
 }
 
-function visitColors(doc: XMLDocument, visit: ColorVisitor) {
+function visitColors(doc: XMLDocument, visit: ColorVisitor, skip?: (el: Element) => boolean) {
   const inAttribute = new RegExp(`(^|;)(\\s*)(${COLOR_PROP_PATTERN})(\\s*:\\s*)([^;]+)`, "gi");
   const inStylesheet = new RegExp(`([{;]\\s*)(${COLOR_PROP_PATTERN})(\\s*:\\s*)([^;}]+)`, "gi");
   for (const el of elements(doc)) {
+    if (skip?.(el)) continue;
     for (const property of COLOR_PROPS) {
       const value = el.getAttribute(property);
       if (value === null) continue;
@@ -127,7 +128,7 @@ export function toCurrentColor(source: string): { svg: string; count: number } {
       if (property !== "fill" && property !== "stroke") return null;
       count += 1;
       return "currentColor";
-    });
+    }, (el) => el.closest("mask") !== null); // a mask's white is luminance, not a colour to theme
     const rootStyle = root.getAttribute("style") ?? "";
     if (!root.hasAttribute("fill") && !/(^|;)\s*fill\s*:/i.test(rootStyle)) {
       root.setAttribute("fill", "currentColor");

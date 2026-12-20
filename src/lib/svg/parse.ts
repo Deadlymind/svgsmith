@@ -9,6 +9,26 @@ export type ParseError = { ok: false; message: string; line?: number; column?: n
  * it never run and nothing it references is fetched, so it is safe to inspect and rewrite as
  * long as its nodes are never inserted into the page.
  */
+/** Decodes a file by its BOM or XML declaration; File.text() always assumes UTF-8. */
+export function decodeSvgBytes(bytes: Uint8Array): string {
+  let label = "utf-8";
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) label = "utf-16le";
+  else if (bytes[0] === 0xfe && bytes[1] === 0xff) label = "utf-16be";
+  else {
+    const head = Array.from(bytes.subarray(0, 200), (b) => String.fromCharCode(b)).join("");
+    const declared = /^(?:\xEF\xBB\xBF)?<\?xml[^>]*?encoding\s*=\s*["']([\w.:-]+)["']/i.exec(head);
+    if (declared) label = declared[1];
+  }
+  let text: string;
+  try {
+    text = new TextDecoder(label).decode(bytes);
+  } catch {
+    text = new TextDecoder().decode(bytes);
+  }
+  // The text is saved as UTF-8 from here on, so the declaration has to say so.
+  return text.replace(/^(\uFEFF?<\?xml[^>]*?encoding\s*=\s*)(["'])[^"']*\2/i, "$1$2UTF-8$2");
+}
+
 export function parseSvg(text: string): ParseOk | ParseError {
   if (text.trim() === "") return { ok: false, message: "There is no markup to read yet." };
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");

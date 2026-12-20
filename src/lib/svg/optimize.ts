@@ -47,7 +47,38 @@ export function loadSvgo() {
 
 const COORDINATE_PLUGINS = new Set(["convertPathData", "convertTransform", "cleanupListOfValues", "convertShapeToPath", "mergePaths"]);
 
-export function buildConfig(settings: Settings): Config {
+type SvgoNode = { name: string; attributes: Record<string, string> };
+// SVGO's removeUnknownsAndDefaults deletes the SVG 2 href of <a>, and with it the link. Hide it for that one plugin.
+const STASH_LINK_HREF = {
+  name: "stashLinkHref",
+  fn: () => ({
+    element: {
+      enter: (node: SvgoNode) => {
+        if (node.name === "a" && node.attributes.href != null) {
+          node.attributes["data-svgsmith-href"] = node.attributes.href;
+          delete node.attributes.href;
+        }
+      },
+    },
+  }),
+} as unknown as PluginConfig;
+const RESTORE_LINK_HREF = {
+  name: "restoreLinkHref",
+  fn: () => ({
+    element: {
+      enter: (node: SvgoNode) => {
+        const href = node.attributes["data-svgsmith-href"];
+        if (href != null) {
+          delete node.attributes["data-svgsmith-href"];
+          node.attributes.href = href;
+        }
+      },
+    },
+  }),
+} as unknown as PluginConfig;
+
+/** `keepIds` are ids that aria-labelledby or aria-describedby point at: they must survive the id clean-up. */
+export function buildConfig(settings: Settings, keepIds: string[] = []): Config {
   const plugins: PluginConfig[] = [];
   for (const plugin of PLUGINS) {
     if (!settings.plugins[plugin.id]) continue;
@@ -55,6 +86,8 @@ export function buildConfig(settings: Settings): Config {
     // and gradient offsets: at 0 a group with opacity .4 was deleted as invisible.
     if (COORDINATE_PLUGINS.has(plugin.id)) plugins.push({ name: plugin.id, params: { floatPrecision: settings.precision } } as PluginConfig);
     else if (plugin.id === "cleanupNumericValues") plugins.push({ name: plugin.id, params: { floatPrecision: Math.max(settings.precision, 3) } } as PluginConfig);
+    else if (plugin.id === "removeUnknownsAndDefaults") plugins.push(STASH_LINK_HREF, { name: plugin.id, params: { keepRoleAttr: true } } as PluginConfig, RESTORE_LINK_HREF);
+    else if (plugin.id === "cleanupIds") plugins.push({ name: plugin.id, params: { preserve: keepIds } } as PluginConfig);
     else plugins.push({ name: plugin.id } as PluginConfig);
   }
   return {
@@ -75,7 +108,14 @@ export async function processSvg(source: string, settings: Settings): Promise<Ou
   try {
     const cleaned = settings.sanitize ? sanitizeSvg(source) : { svg: source, report: EMPTY_REPORT };
     const { optimize } = await loadSvgo();
-    const output = optimize(cleaned.svg, buildConfig(settings)).data;
+    const keepIds = Array.from(parsed.doc.querySelectorAll("[aria-labelledby],[aria-describedby]")).flatMap((el) =>
+      `${el.getAttribute("aria-labelledby") ?? ""} ${el.getAttribute("aria-describedby") ?? ""}`.split(/\s+/).filter(Boolean),
+    );
+    const config = buildConfig(settings, keepIds);
+    // inlineStyles moves a rule into style="…", where it outranks the @media and :hover rules it leaves behind.
+    const conditionalCss = Array.from(parsed.doc.getElementsByTagName("style")).some((el) => /@media\b|:(?:hover|focus|active|target)\b/i.test(el.textContent ?? ""));
+    if (conditionalCss) config.plugins = config.plugins?.filter((plugin) => typeof plugin === "string" || plugin.name !== "inlineStyles");
+    const output = optimize(cleaned.svg, config).data;
     return { status: "ok", source, settings, output, removed: cleaned.report, before, after: measure(output), dimensions };
   } catch (error) {
     const reason = (error as { reason?: unknown }).reason;
