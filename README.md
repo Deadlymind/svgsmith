@@ -1,5 +1,7 @@
 # SVGSmith
 
+**Live site: [svgsmith.deadlymind.com](https://svgsmith.deadlymind.com)**
+
 A free SVG optimizer, viewer and converter that runs entirely in the browser. There is no backend, database, authentication, analytics or paid API: files are read, optimised, compared and converted on the user's device.
 
 ## Features
