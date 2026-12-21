@@ -1,5 +1,8 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
 import { memo, useMemo } from "react";
 import { CircleAlert, Loader2, TriangleAlert, X } from "lucide-react";
 import { formatBytes, formatPercent, percentSaved } from "@/lib/format";
@@ -26,6 +29,7 @@ interface FileListProps {
 }
 
 export function FileList({ files, activeId, outcomes, diffs, onSelect, onRemove, className }: FileListProps) {
+  useLocale();
   return (
     <ul className={cn("space-y-1", className)} aria-label="Files">
       {files.map((file) => {
@@ -40,7 +44,7 @@ export function FileList({ files, activeId, outcomes, diffs, onSelect, onRemove,
               aria-current={selected ? "true" : undefined}
               onClick={() => onSelect(file.id)}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-lg border px-2 py-1.5 pr-8 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                "flex w-full items-center gap-2.5 rounded-lg border px-2 py-1.5 pe-8 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 selected ? "border-brand/60 bg-brand-soft/70" : "border-transparent hover:bg-muted",
               )}
             >
@@ -48,7 +52,7 @@ export function FileList({ files, activeId, outcomes, diffs, onSelect, onRemove,
                 <Thumb source={file.source} />
               </span>
               <span className="min-w-0 flex-1">
-                <span translate="no" className="block truncate text-[13px] font-medium">{file.name}</span>
+                <span dir="auto" translate="no" className="block truncate text-[13px] font-medium">{file.name}</span>
                 <span className="tabular flex items-center gap-1.5 text-[11px] whitespace-nowrap text-muted-foreground">
                   {!outcome ? (
                     <>
@@ -60,10 +64,10 @@ export function FileList({ files, activeId, outcomes, diffs, onSelect, onRemove,
                     </span>
                   ) : (
                     <>
-                      <span className="truncate">
+                      <span dir="ltr" className="truncate">
                         {formatBytes(outcome.before.raw)} → {formatBytes(outcome.after.raw)}
                       </span>
-                      <span className={cn("font-medium", outcome.after.raw <= outcome.before.raw ? "text-brand" : "text-ember", !fresh && "opacity-50")}>
+                      <span dir="ltr" className={cn("font-medium", outcome.after.raw <= outcome.before.raw ? "text-brand" : "text-ember", !fresh && "opacity-50")}>
                         {formatPercent(percentSaved(outcome.before.raw, outcome.after.raw))}
                       </span>
                       {diff?.verdict === "different" && (
@@ -79,8 +83,9 @@ export function FileList({ files, activeId, outcomes, diffs, onSelect, onRemove,
             <button
               type="button"
               onClick={() => onRemove(file.id)}
-              aria-label={`Remove ${file.name}`}
-              className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-60 outline-none hover:bg-background hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+              translate="no"
+              aria-label={t("Remove {file}", { file: file.name })}
+              className="absolute top-1/2 end-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-60 outline-none hover:bg-background hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="size-3.5" />
             </button>

@@ -7,12 +7,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatBytes, formatPercent, percentSaved, plural } from "@/lib/format";
+import { formatBytes, formatPercent, percentSaved } from "@/lib/format";
+import { plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { Diagnostic, Notice } from "./messages";
 import { takePending } from "@/lib/pending";
 import { baseName, buildZip, copyText, downloadBlob, downloadText, uniqueNames } from "@/lib/svg/download";
 import { ensureXmlns, looksLikeSvg, parseSvg, readDimensions } from "@/lib/svg/parse";
 import { loadSample, loadSamples, SAMPLES, type Sample } from "@/lib/svg/samples";
-import { describeReport, reportTotal } from "@/lib/svg/sanitize";
+import { localizedReport, savingsSummaries } from "@/lib/svg/summary";
+import { reportTotal } from "@/lib/svg/sanitize";
 import { cn } from "@/lib/utils";
 import { CodeView } from "./code-view";
 import { CompareView } from "./compare-view";
@@ -35,12 +39,13 @@ function Stat({ label, raw, gzip, emphasis }: { label: string; raw: number; gzip
     <div className="min-w-0">
       <div className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">{label}</div>
       <div className={cn("tabular text-lg leading-tight font-semibold", emphasis && "text-brand")}>{formatBytes(raw)}</div>
-      <div className="tabular text-xs text-muted-foreground">{formatBytes(gzip)} gzipped</div>
+      <div className="tabular text-xs text-muted-foreground"><span translate="no">{t("{size} gzipped", { size: formatBytes(gzip) })}</span></div>
     </div>
   );
 }
 
 export function Workspace() {
+  useLocale();
   const [settings, setSettings] = useSettings();
   const { files, active, outcomes, lastGood, diffs, busy, addSvgs, setActiveId, setSource, commit, undo, redo, remove, clear } = useWorkspace(settings);
   const [dragging, setDragging] = useState(false);
@@ -55,13 +60,13 @@ export function Workspace() {
     (items: { name: string; text: string }[]) => {
       const result = addSvgs(items);
       if (result.rejected.length > 0) {
-        toast.error(`${plural(result.rejected.length, "file")} skipped: no SVG markup found`, {
-          description: result.rejected.slice(0, 3).join(", ") + (result.rejected.length > 3 ? "…" : ""),
+        toast.error(<Notice text={() => plural(result.rejected.length, "{count} file skipped: no SVG markup found", "{count} files skipped: no SVG markup found")} />, {
+          description: <bdi translate="no">{result.rejected.slice(0, 3).join(", ") + (result.rejected.length > 3 ? "…" : "")}</bdi>,
         });
       }
       if (result.tooLarge.length > 0) {
-        toast.error(`${plural(result.tooLarge.length, "file")} skipped: larger than ${formatBytes(MAX_SVG_BYTES)}`, {
-          description: result.tooLarge.slice(0, 3).join(", ") + (result.tooLarge.length > 3 ? "…" : ""),
+        toast.error(<Notice text={() => plural(result.tooLarge.length, "{count} file skipped: larger than {limit}", "{count} files skipped: larger than {limit}", { limit: formatBytes(MAX_SVG_BYTES) })} />, {
+          description: <bdi translate="no">{result.tooLarge.slice(0, 3).join(", ") + (result.tooLarge.length > 3 ? "…" : "")}</bdi>,
         });
       }
       return result;
@@ -123,7 +128,9 @@ export function Workspace() {
     if (pending.length > 0) add(pending);
     else if (wantsSamples) {
       void addAllSamples();
-      window.history.replaceState(null, "", window.location.pathname);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("sample");
+      window.history.replaceState(window.history.state, "", url);
     }
   }, [add, addAllSamples, wantsSamples]);
 
@@ -189,6 +196,8 @@ export function Workspace() {
 
   const outcome = active ? outcomes[active.id] : undefined;
   const good = active ? lastGood[active.id] : undefined;
+  // Leave open export controls mounted, but never save a previous language's sample.
+  const updatingSample = Boolean(active?.bundled && good && good.source !== active.source);
   const fresh = Boolean(active && outcome && outcome.source === active.source && outcome.settings === settings);
   const diffEntry = active ? diffs[active.id] : undefined;
   const diffReady = Boolean(good && diffEntry && diffEntry.source === good.source && diffEntry.output === good.output);
@@ -243,22 +252,18 @@ export function Workspace() {
         return;
       }
       const names = uniqueNames(ready.map(({ file }) => `${baseName(file.name)}.svg`));
-      const csv = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
-      const rows = ["file,original bytes,optimised bytes,saved %,original gzip bytes,optimised gzip bytes,looks the same,removed"];
-      ready.forEach(({ file, result }, index) => {
+      const skipped = files.filter((file) => !ready.some((r) => r.file.id === file.id));
+      const summaries = savingsSummaries(ready.map(({ file, result }, index) => {
         const check = diffs[file.id];
         const verdict = check && check.output === result.output && check.diff ? (check.diff.verdict === "different" ? "no" : "yes") : "not checked";
-        rows.push(
-          [csv(names[index]), result.before.raw, result.after.raw, percentSaved(result.before.raw, result.after.raw), result.before.gzip, result.after.gzip, verdict, csv(describeReport(result.removed))].join(","),
-        );
-      });
-      const skipped = files.filter((file) => !ready.some((r) => r.file.id === file.id));
-      for (const file of skipped) rows.push([csv(file.name), "", "", "", "", "", "", "skipped: could not be optimised"].join(","));
-      rows.push(["TOTAL", totals.before, totals.after, percentSaved(totals.before, totals.after), "", "", "", ""].join(","));
-      const blob = await buildZip([...ready.map(({ result }, index) => ({ name: names[index], data: result.output })), { name: "savings-summary.csv", data: `${rows.join("\n")}\n` }]);
+        return { name: names[index], result, verdict };
+      }), skipped.map((file) => file.name), totals);
+      const blob = await buildZip([...ready.map(({ result }, index) => ({ name: names[index], data: result.output })), ...summaries]);
       downloadBlob(blob, "svgsmith-optimised.zip");
-      toast.success(`${plural(ready.length, "file")} zipped: ${formatBytes(totals.before)} → ${formatBytes(totals.after)}`, {
-        description: `${formatPercent(percentSaved(totals.before, totals.after))} overall. A savings summary is inside the ZIP.`,
+      toast.success(<Notice text={() => plural(ready.length, "{count} file zipped: {before} → {after}", "{count} files zipped: {before} → {after}", {
+        before: formatBytes(totals.before), after: formatBytes(totals.after),
+      })} />, {
+        description: <Notice text={() => t("{percent} overall. A savings summary is inside the ZIP.", { percent: formatPercent(percentSaved(totals.before, totals.after)) })} />,
       });
     } catch {
       toast.error("The ZIP could not be created.");
@@ -327,7 +332,7 @@ export function Workspace() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_380px]">
         {/* Files ------------------------------------------------------------------------- */}
         <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)]" aria-label="Files">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Button size="sm" className="flex-1 bg-brand text-brand-foreground hover:bg-brand/90" onClick={() => inputRef.current?.click()}>
               <Plus /> Add SVGs
             </Button>
@@ -361,14 +366,14 @@ export function Workspace() {
           />
           <div className="rounded-xl border bg-card p-3">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">{plural(files.length, "file")}</span>
+              <span className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase" translate="no">{plural(files.length, "{count} file", "{count} files")}</span>
               {busy && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label="Optimising" />}
             </div>
-            <div className="tabular mt-1 text-sm font-medium">
+            <div dir="ltr" className="tabular mt-1 text-sm font-medium">
               {formatBytes(totals.before)} → {formatBytes(totals.after)}{" "}
               <span className={totals.after <= totals.before ? "text-brand" : "text-ember"}>{formatPercent(percentSaved(totals.before, totals.after))}</span>
             </div>
-            {totals.failed > 0 && <div className="mt-0.5 text-xs text-destructive">{plural(totals.failed, "file")} could not be optimised</div>}
+            {totals.failed > 0 && <div className="mt-0.5 text-xs text-destructive" translate="no">{plural(totals.failed, "{count} file could not be optimised", "{count} files could not be optimised")}</div>}
             <Button variant="outline" size="sm" className="mt-2.5 w-full" onClick={downloadZip} disabled={zipping || totals.done === 0}>
               {zipping ? <Loader2 className="animate-spin" /> : <FileArchive />} Download all as ZIP
             </Button>
@@ -379,7 +384,7 @@ export function Workspace() {
         </aside>
 
         {/* Result ------------------------------------------------------------------------ */}
-        <section className="flex min-w-0 flex-col gap-3" aria-label={`Result for ${active.name}`}>
+        <section className="flex min-w-0 flex-col gap-3" aria-label={t("Result for {file}", { file: active.name })}>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-4 py-3">
             {good ? (
               <>
@@ -387,8 +392,8 @@ export function Workspace() {
                 <Stat label="Optimised" raw={good.after.raw} gzip={good.after.gzip} emphasis />
                 <div>
                   <div className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Saved</div>
-                  <div className={cn("tabular text-lg leading-tight font-semibold", saved >= 0 ? "text-brand" : "text-ember")}>{formatPercent(saved)}</div>
-                  <div className="tabular text-xs text-muted-foreground">{formatPercent(percentSaved(good.before.gzip, good.after.gzip))} gzipped</div>
+                  <div dir="ltr" className={cn("tabular text-lg leading-tight font-semibold", saved >= 0 ? "text-brand" : "text-ember")}>{formatPercent(saved)}</div>
+                  <div className="tabular text-xs text-muted-foreground"><span translate="no">{t("{size} gzipped", { size: formatPercent(percentSaved(good.before.gzip, good.after.gzip)) })}</span></div>
                 </div>
               </>
             ) : (
@@ -397,12 +402,12 @@ export function Workspace() {
                 {error ? "This file is not valid SVG yet. Open the code view to fix it." : "Optimising…"}
               </div>
             )}
-            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <div className="ms-auto flex flex-wrap items-center gap-1.5">
               {!fresh && good && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Updating" />}
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!good}
+                disabled={!good || updatingSample}
                 onClick={async () => {
                   if (good && (await copyText(good.output))) toast.success("Optimised SVG copied");
                   else toast.error("Your browser blocked the clipboard.");
@@ -410,7 +415,7 @@ export function Workspace() {
               >
                 <Copy /> Copy SVG
               </Button>
-              <Button size="sm" disabled={!good} onClick={() => good && downloadText(good.output, `${baseName(active.name)}.min.svg`, "application/octet-stream")}>
+              <Button size="sm" disabled={!good || updatingSample} onClick={() => good && downloadText(good.output, `${baseName(active.name)}.min.svg`, "application/octet-stream")}>
                 <Download /> Download SVG
               </Button>
             </div>
@@ -436,17 +441,17 @@ export function Workspace() {
               ) : diff.verdict === "different" ? (
                 <span className="flex items-center gap-1.5 rounded-full border border-ember/50 bg-ember-soft px-2.5 py-1 font-medium">
                   <TriangleAlert className="size-3.5 text-ember" aria-hidden="true" />
-                  {diff.ratioChanged ? "The proportions changed." : `Looks different: ${(diff.changed * 100).toFixed(diff.changed < 0.1 ? 1 : 0)}% of pixels changed.`} Check the comparison.
+                  {diff.ratioChanged ? "The proportions changed." : <span translate="no">{t("Looks different: {percent}% of pixels changed.", { percent: (diff.changed * 100).toFixed(diff.changed < 0.1 ? 1 : 0) })}</span>} Check the comparison.
                 </span>
               ) : (
                 <span className="flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand-soft/60 px-2.5 py-1 font-medium">
                   <CircleCheck className="size-3.5 text-brand" aria-hidden="true" />
-                  {diff.maxDelta <= 2 ? "Pixel check: identical to the original" : diff.verdict === "same" ? "Pixel check: looks the same as the original" : `Pixel check: only edge pixels differ (${(diff.changed * 100).toFixed(2)}%)`}
+                  {diff.maxDelta <= 2 ? "Pixel check: identical to the original" : diff.verdict === "same" ? "Pixel check: looks the same as the original" : <span translate="no">{t("Pixel check: only edge pixels differ ({percent}%)", { percent: (diff.changed * 100).toFixed(2) })}</span>}
                 </span>
               )}
               {removedCount > 0 && (
                 <span className="flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand-soft/60 px-2.5 py-1 font-medium">
-                  <ShieldCheck className="size-3.5 text-brand" aria-hidden="true" /> Stripped {describeReport(good.removed)}
+                  <ShieldCheck className="size-3.5 text-brand" aria-hidden="true" /> <span translate="no">{t("Stripped {items}", { items: localizedReport(good.removed) })}</span>
                 </span>
               )}
               {!settings.sanitize && (
@@ -472,10 +477,7 @@ export function Workspace() {
               ) : (
                 <div className="flex h-72 items-center justify-center rounded-lg border border-dashed px-6 text-center text-sm text-muted-foreground">
                   {error ? (
-                    <span>
-                      <span className="font-medium text-foreground">{error.line ? `Line ${error.line}: ` : ""}</span>
-                      {error.message}
-                    </span>
+                    <div><Diagnostic error={error} compact /></div>
                   ) : (
                     "Rendering…"
                   )}
@@ -508,7 +510,7 @@ export function Workspace() {
             <TabsContent value="edit">
               <EditPanel key={active.id} file={active} onCommit={(source) => commit(active.id, source)} onUndo={() => undo(active.id)} onRedo={() => redo(active.id)} />
             </TabsContent>
-            <TabsContent value="export">
+            <TabsContent value="export" inert={updatingSample} aria-busy={updatingSample}>
               <ExportPanel svg={good ? good.output : null} name={active.name} width={outputSize?.width ?? 300} height={outputSize?.height ?? 150} />
             </TabsContent>
           </Tabs>

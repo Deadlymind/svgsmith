@@ -1,5 +1,9 @@
 "use client";
 
+import { plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { Notice, Problem } from "./messages";
+
 import { useId, useMemo, useState } from "react";
 import { Copy, Download, FileArchive, Link2, Link2Off, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -79,7 +83,7 @@ function BackgroundField({ transparent, color, onTransparent, onColor, forceColo
         />
         <label htmlFor={id} className={cn("flex items-center gap-2 text-xs", transparent && !forceColor && "opacity-40")}>
           <input id={id} type="color" value={color} onChange={(event) => onColor(event.target.value)} disabled={transparent && !forceColor} className="size-7 cursor-pointer rounded-md border bg-transparent p-0.5" />
-          <span className="tabular font-mono">{color}</span>
+          <span translate="no" dir="ltr" className="tabular font-mono">{color}</span>
           <span className="sr-only">Background colour</span>
         </label>
       </div>
@@ -121,6 +125,7 @@ const FORMATS: { id: ImageFormat; label: string }[] = [
 const SCALES = [1, 2, 3, 4, 6, 8];
 
 function ImageExport({ svg, name, width, height }: { svg: string; name: string; width: number; height: number }) {
+  const lang = useLocale();
   const [format, setFormat] = useState<ImageFormat>("png");
   const [scale, setScale] = useState<number | null>(1);
   const [custom, setCustom] = useState({ width: String(Math.round(width)), height: String(Math.round(height)) });
@@ -129,7 +134,7 @@ function ImageExport({ svg, name, width, height }: { svg: string; name: string; 
   const [color, setColor] = useState("#ffffff");
   const [quality, setQuality] = useState(92);
   const [working, setWorking] = useState(false);
-  const [last, setLast] = useState<string | null>(null);
+  const [last, setLast] = useState<{ filename: string; details: string } | null>(null);
   const widthId = useId();
   const heightId = useId();
 
@@ -159,9 +164,9 @@ function ImageExport({ svg, name, width, height }: { svg: string; name: string; 
       const suffix = scale !== null && scale !== 1 ? `@${scale}x` : scale === null ? `-${outWidth}x${outHeight}` : "";
       const filename = `${baseName(name)}${suffix}.${format === "jpeg" ? "jpg" : format}`;
       downloadBlob(blob, filename);
-      setLast(`${filename} · ${outWidth} × ${outHeight} px · ${formatBytes(blob.size)}`);
+      setLast({ filename, details: `${outWidth} × ${outHeight} px · ${formatBytes(blob.size)}` });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The image could not be exported.");
+      toast.error(<Problem error={error} fallback="The image could not be exported." />);
     } finally {
       setWorking(false);
     }
@@ -201,7 +206,7 @@ function ImageExport({ svg, name, width, height }: { svg: string; name: string; 
           <Label htmlFor={widthId} className="mb-1 block text-[11px] font-normal text-muted-foreground">
             Width (px)
           </Label>
-          <Input id={widthId} inputMode="numeric" value={scale !== null ? String(outWidth) : custom.width} onChange={(event) => setCustomSide("width", event.target.value)} className="tabular h-8 px-2 text-xs" />
+          <Input id={widthId} dir="ltr" inputMode="numeric" value={scale !== null ? String(outWidth) : custom.width} onChange={(event) => setCustomSide("width", event.target.value)} className="tabular h-8 px-2 text-xs" />
         </div>
         <Button variant="ghost" size="icon" aria-pressed={locked} aria-label={locked ? "Proportions locked. Unlock" : "Proportions unlocked. Lock"} title="Keep proportions" onClick={() => setLocked((v) => !v)}>
           {locked ? <Link2 /> : <Link2Off className="text-muted-foreground" />}
@@ -210,7 +215,7 @@ function ImageExport({ svg, name, width, height }: { svg: string; name: string; 
           <Label htmlFor={heightId} className="mb-1 block text-[11px] font-normal text-muted-foreground">
             Height (px)
           </Label>
-          <Input id={heightId} inputMode="numeric" value={scale !== null ? String(outHeight) : custom.height} onChange={(event) => setCustomSide("height", event.target.value)} className="tabular h-8 px-2 text-xs" />
+          <Input id={heightId} dir="ltr" inputMode="numeric" value={scale !== null ? String(outHeight) : custom.height} onChange={(event) => setCustomSide("height", event.target.value)} className="tabular h-8 px-2 text-xs" />
         </div>
       </div>
       <BackgroundField transparent={transparent} color={color} onTransparent={setTransparent} onColor={setColor} forceColor={format === "jpeg"} />
@@ -223,19 +228,19 @@ function ImageExport({ svg, name, width, height }: { svg: string; name: string; 
           <Slider className="mt-3" min={40} max={100} step={1} value={[quality]} onValueChange={([value]) => setQuality(value)} aria-label="Quality" />
         </div>
       )}
-      {tooLarge && <p className="text-xs text-destructive">Browsers cannot draw more than {MAX_CANVAS_SIDE.toLocaleString("en")} pixels per side.</p>}
+      {tooLarge && <p translate="no" className="text-xs text-destructive">{t("Browsers cannot draw more than {limit} pixels per side.", { limit: MAX_CANVAS_SIDE.toLocaleString(lang) })}</p>}
       <Button className="w-full bg-brand text-brand-foreground hover:bg-brand/90" onClick={save} disabled={!valid || tooLarge || working}>
         {working ? <Loader2 className="animate-spin" /> : <Download />}
-        Download {FORMATS.find((f) => f.id === format)!.label}
+        <span translate="no">{t("Download " + FORMATS.find((f) => f.id === format)!.label)}</span>
         {valid && !tooLarge && (
-          <span className="tabular font-normal opacity-80">
+          <span dir="ltr" className="tabular font-normal opacity-80">
             {outWidth} × {outHeight}
           </span>
         )}
       </Button>
       {last && (
-        <p className="text-xs text-muted-foreground" role="status">
-          Saved {last}
+        <p translate="no" className="wrap-anywhere text-xs text-muted-foreground" role="status">
+          {t("Saved {file}", { file: last.filename })} · <bdi dir="ltr">{last.details}</bdi>
         </p>
       )}
     </div>
@@ -279,12 +284,12 @@ function FaviconExport({ svg, name }: { svg: string; name: string }) {
       entries.push({ name: "icon.svg", data: svg });
       entries.push({
         name: "README.txt",
-        data: `Favicon set made with SVGSmith\n\n${picked.map((f) => `${f.file.padEnd(22)} ${f.size} x ${f.size}   ${f.note}`).join("\n")}\nicon.svg               vector   Modern browsers\n\nPut the files in the root of your site and add this to <head>:\n\n${FAVICON_SNIPPET}\n`,
+        data: `${t("Favicon set made with SVGSmith")}\n\n${picked.map((f) => `${f.file.padEnd(22)} ${f.size} x ${f.size}   ${t(f.note)}`).join("\n")}\nicon.svg               ${t("vector")}   ${t("Modern browsers")}\n\n${t("Put the files in the root of your site and add this to <head>:")}\n\n${FAVICON_SNIPPET}\n`,
       });
       downloadBlob(await buildZip(entries), `${baseName(name)}-favicons.zip`);
-      toast.success(`${picked.length} PNG sizes and icon.svg zipped`);
+      toast.success(<Notice text={() => plural(picked.length, "{count} PNG size and icon.svg zipped", "{count} PNG sizes and icon.svg zipped")} />);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The favicon set could not be created.");
+      toast.error(<Problem error={error} fallback="The favicon set could not be created." />);
     } finally {
       setWorking(false);
     }
@@ -314,7 +319,7 @@ function FaviconExport({ svg, name }: { svg: string; name: string }) {
                   <span className="tabular w-16 shrink-0 font-medium">
                     {item.size} × {item.size}
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">{item.note}</span>
+                  <span className="text-xs text-muted-foreground">{item.note}</span>
                 </Label>
               </li>
             );
@@ -333,6 +338,7 @@ function FaviconExport({ svg, name }: { svg: string; name: string }) {
 // ---------------------------------------------------------------------------------------------
 
 function ReactExport({ svg, name }: { svg: string; name: string }) {
+  useLocale();
   const [custom, setCustom] = useState<string | null>(null);
   const [typescript, setTypescript] = useState(true);
   const [spreadProps, setSpreadProps] = useState(true);
@@ -358,7 +364,7 @@ function ReactExport({ svg, name }: { svg: string; name: string }) {
           <Label htmlFor={nameId} className="mb-1 block text-[13px] font-medium">
             Component name
           </Label>
-          <Input id={nameId} value={component} onChange={(event) => setCustom(event.target.value)} aria-invalid={!validName} spellCheck={false} className="h-8 px-2 font-mono text-xs" />
+          <Input dir="ltr" translate="no" id={nameId} value={component} onChange={(event) => setCustom(event.target.value)} aria-invalid={!validName} spellCheck={false} className="h-8 px-2 font-mono text-xs" />
         </div>
         <Segmented
           label="Language"
@@ -377,10 +383,10 @@ function ReactExport({ svg, name }: { svg: string; name: string }) {
         <CheckRow label="Size with the font (1em)" hint="Replaces the fixed width and height, so the icon scales with the text around it." checked={emSize} onChange={setEmSize} />
       </div>
       {result.error ? (
-        <p className="text-xs text-destructive">{result.error}</p>
+        <div className="text-xs text-destructive"><Problem error={result.error} fallback="This SVG could not be converted." /></div>
       ) : (
         <>
-          <CodeBlock code={result.code} language="code" label="React component source" className="max-h-80" />
+          <CodeBlock code={result.code} language="code" label={t("React component source")} className="max-h-80" />
           <CopyDownload text={result.code} filename={`${validName ? component : derived}.${typescript ? "tsx" : "jsx"}`} what="Component" />
         </>
       )}
@@ -391,6 +397,7 @@ function ReactExport({ svg, name }: { svg: string; name: string }) {
 // ---------------------------------------------------------------------------------------------
 
 function UriExport({ svg, width, height }: { svg: string; width: number; height: number }) {
+  useLocale();
   const [encoding, setEncoding] = useState<DataUriEncoding>("url");
   const css = useMemo(() => cssBackground(svg, encoding), [svg, encoding]);
   const img = useMemo(() => imgTag(svg, encoding, width, height), [svg, encoding, width, height]);
@@ -423,7 +430,7 @@ function UriExport({ svg, width, height }: { svg: string; width: number; height:
             <h4 className="text-[13px] font-medium">{block.title}</h4>
             <span className="tabular text-xs text-muted-foreground">{formatBytes(block.code.length)}</span>
           </div>
-          <CodeBlock code={block.code} language="plain" wrap label={block.title} className="max-h-28" />
+          <CodeBlock code={block.code} language="plain" wrap label={t(block.title)} className="max-h-28" />
           <CopyDownload text={block.code} what={block.what} />
         </div>
       ))}

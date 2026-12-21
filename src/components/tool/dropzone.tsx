@@ -107,6 +107,8 @@ export function Dropzone({ onFiles, onMarkup, onSample, onAllSamples, className 
         </label>
         <textarea
           id="paste-markup"
+          dir="ltr"
+          translate="no"
           value={markup}
           onChange={(event) => setMarkup(event.target.value)}
           spellCheck={false}

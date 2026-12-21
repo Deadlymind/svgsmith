@@ -215,3 +215,31 @@
     font-variant-ligatures: none;
   }
 }
+
+/* Let long translations expand vertically without changing icon hit targets. */
+html:not([lang="en"]) [data-slot="button"]:not([data-size^="icon"]) {
+  height: auto;
+  max-width: 100%;
+  min-height: 2rem;
+  padding-block: 0.25rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html:not([lang="en"]) [data-slot="button"][data-size="xs"] { min-height: 1.5rem; }
+html:not([lang="en"]) [data-slot="button"][data-size="sm"] { min-height: 1.75rem; }
+html:not([lang="en"]) [data-slot="button"][data-size="lg"] { min-height: 2.25rem; }
+html:not([lang="en"]) :is([data-slot="tabs-list"], [data-slot="select-trigger"]) {
+  max-width: 100%;
+  height: auto;
+  min-height: 2rem;
+  white-space: normal;
+}
+html:not([lang="en"]) [data-slot="select-value"] {
+  -webkit-line-clamp: unset;
+  text-align: start;
+}
+html[dir="rtl"] [data-slot="accordion-trigger"] { text-align: start; }
+html[dir="rtl"] [data-slot="accordion-trigger-icon"] { margin-inline: auto 0; }
+html[dir="rtl"] [data-slot="switch"] { direction: ltr; }
+html[dir="rtl"] [data-slot="sheet-title"] { padding-inline-start: 2rem; }
+html[dir="rtl"] .tabular { unicode-bidi: isolate; }

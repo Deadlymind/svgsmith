@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { plural } from "@/lib/format";
+import { t, plural } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { Notice, Problem } from "./messages";
 import { changeStrokeWidth, getViewBox, listColors, normalizeColor, padViewBox, replaceColor, setViewBox, toCurrentColor, transformSvg, type Turn } from "@/lib/svg/edit";
 import { num, type ViewBox } from "@/lib/svg/parse";
 import { contentBounds } from "@/lib/svg/raster";
@@ -26,6 +28,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 function ColorRow({ color, count, properties, onReplace }: { color: string; count: number; properties: string[]; onReplace: (to: string) => void }) {
+  useLocale();
   const [draft, setDraft] = useState(color);
   const id = useId();
   const trimmed = draft.trim();
@@ -40,14 +43,14 @@ function ColorRow({ color, count, properties, onReplace }: { color: string; coun
       <span className="canvas-checker size-7 shrink-0 overflow-hidden rounded-md border" style={{ backgroundSize: "8px 8px" }} aria-hidden="true">
         <span className="block size-full" style={{ backgroundColor: color }} />
       </span>
-      <div className="min-w-0 flex-1">
+      <div dir="ltr" translate="no" className="min-w-0 flex-1">
         <div className="tabular truncate font-mono text-xs">{color}</div>
         <div className="truncate text-[11px] text-muted-foreground">
           {count}× · {properties.join(", ")}
         </div>
       </div>
       <label className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-md border focus-within:ring-3 focus-within:ring-ring/50" title="Pick a replacement colour">
-        <span className="sr-only">Pick a replacement for {color}</span>
+        <span translate="no" className="sr-only">{t("Pick a replacement for {color}", { color })}</span>
         <span className="absolute inset-0 flex items-center justify-center bg-muted">
           <Pipette className="size-3.5 text-muted-foreground" aria-hidden="true" />
         </span>
@@ -60,7 +63,9 @@ function ColorRow({ color, count, properties, onReplace }: { color: string; coun
       </label>
       <Input
         id={id}
-        aria-label={`Replace ${color} with`}
+        dir="ltr"
+        translate="no"
+        aria-label={t("Replace {color} with", { color })}
         aria-invalid={!valid}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
@@ -70,7 +75,7 @@ function ColorRow({ color, count, properties, onReplace }: { color: string; coun
         spellCheck={false}
         className="h-7 w-[92px] px-2 font-mono text-xs"
       />
-      <Button size="icon-sm" variant={changed ? "default" : "outline"} disabled={!changed} onClick={apply} aria-label={`Replace ${color} with ${trimmed}`}>
+      <Button size="icon-sm" variant={changed ? "default" : "outline"} disabled={!changed} onClick={apply} translate="no" aria-label={t("Replace {color} with {value}", { color, value: trimmed })}>
         <Check />
       </Button>
     </li>
@@ -99,7 +104,7 @@ function ViewBoxFields({ box, onApply }: { box: ViewBox; onApply: (box: ViewBox)
       {fields.map(([key, label]) => (
         <label key={key} className="min-w-0 flex-1">
           <span className="mb-1 block text-[11px] text-muted-foreground">{label}</span>
-          <Input inputMode="decimal" value={draft[key]} onChange={(event) => setDraft((d) => ({ ...d, [key]: event.target.value }))} className="tabular h-8 px-2 text-xs" />
+          <Input dir="ltr" inputMode="decimal" value={draft[key]} onChange={(event) => setDraft((d) => ({ ...d, [key]: event.target.value }))} className="tabular h-8 px-2 text-xs" />
         </label>
       ))}
       <Button type="submit" size="sm" className="h-8" disabled={!changed}>
@@ -135,7 +140,7 @@ export function EditPanel({ file, onCommit, onUndo, onRedo }: EditPanelProps) {
   const strokeId = useId();
 
   /** Runs an edit and reports a problem as a toast instead of breaking the panel. */
-  const attempt = (edit: () => string, done?: string) => {
+  const attempt = (edit: () => string, done?: React.ReactNode) => {
     try {
       const next = edit();
       if (next === source) {
@@ -145,7 +150,7 @@ export function EditPanel({ file, onCommit, onUndo, onRedo }: EditPanelProps) {
       onCommit(next);
       if (done) toast.success(done);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That edit could not be applied.");
+      toast.error(<Problem error={error} fallback="That edit could not be applied." />);
     }
   };
 
@@ -153,9 +158,9 @@ export function EditPanel({ file, onCommit, onUndo, onRedo }: EditPanelProps) {
     setMeasuring(true);
     try {
       const bounds = await contentBounds(source);
-      attempt(() => setViewBox(source, bounds), `viewBox cropped to ${num(bounds.width)} × ${num(bounds.height)}`);
+      attempt(() => setViewBox(source, bounds), <Notice text={() => t("viewBox cropped to {width} × {height}", { width: num(bounds.width), height: num(bounds.height) })} />);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The content could not be measured.");
+      toast.error(<Problem error={error} fallback="The content could not be measured." />);
     } finally {
       setMeasuring(false);
     }
@@ -173,7 +178,7 @@ export function EditPanel({ file, onCommit, onUndo, onRedo }: EditPanelProps) {
         <Button variant="outline" size="sm" onClick={onRedo} disabled={file.future.length === 0}>
           <Redo2 /> Redo
         </Button>
-        <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => onCommit(file.original)} disabled={source === file.original}>
+        <Button variant="ghost" size="sm" className="ms-auto text-muted-foreground" onClick={() => onCommit(file.original)} disabled={source === file.original}>
           Reset to original
         </Button>
       </div>
@@ -185,7 +190,7 @@ export function EditPanel({ file, onCommit, onUndo, onRedo }: EditPanelProps) {
               <ColorRow
                 key={c.color}
                 {...c}
-                onReplace={(to) => attempt(() => replaceColor(source, c.color, to), `Replaced ${c.color} in ${plural(c.count, "place")}`)}
+                onReplace={(to) => attempt(() => replaceColor(source, c.color, to), <Notice text={() => plural(c.count, "Replaced {color} in {count} place", "Replaced {color} in {count} places", { color: c.color })} />)}
               />
             ))}
           </ul>
@@ -215,19 +220,22 @@ export function EditPanel({ file, onCommit, onUndo, onRedo }: EditPanelProps) {
           <Button variant="outline" size="sm" className="h-8" onClick={cropToContent} disabled={measuring}>
             {measuring ? <Loader2 className="animate-spin" /> : <Crop />} Crop to content
           </Button>
-          <div className="ml-auto flex items-end gap-1.5">
+          <div className="ms-auto flex items-end gap-1.5">
             <div>
               <Label htmlFor={paddingId} className="mb-1 block text-[11px] font-normal text-muted-foreground">
                 Padding (units)
               </Label>
-              <Input id={paddingId} inputMode="decimal" value={padding} onChange={(event) => setPadding(event.target.value)} className="tabular h-8 w-20 px-2 text-xs" />
+              <Input id={paddingId} dir="ltr" inputMode="decimal" value={padding} onChange={(event) => setPadding(event.target.value)} className="tabular h-8 w-20 px-2 text-xs" />
             </div>
             <Button
               variant="outline"
               size="sm"
               className="h-8"
               disabled={padding.trim() === "" || !Number.isFinite(paddingValue) || paddingValue === 0}
-              onClick={() => attempt(() => padViewBox(source, paddingValue), `${paddingValue > 0 ? "Added" : "Removed"} ${num(Math.abs(paddingValue))} units of padding`)}
+              onClick={() => attempt(() => padViewBox(source, paddingValue), <Notice text={() => paddingValue > 0
+                ? plural(Number(num(paddingValue)), "Added {count} unit of padding", "Added {count} units of padding")
+                : plural(Number(num(-paddingValue)), "Removed {count} unit of padding", "Removed {count} units of padding")
+              } />)}
             >
               Add
             </Button>
@@ -263,7 +271,7 @@ export function EditPanel({ file, onCommit, onUndo, onRedo }: EditPanelProps) {
             <Label htmlFor={strokeId} className="mb-1 block text-[11px] font-normal text-muted-foreground">
               {strokeMode === "multiply" ? "Factor" : "Width"}
             </Label>
-            <Input id={strokeId} inputMode="decimal" value={strokeAmount} onChange={(event) => setStrokeAmount(event.target.value)} className="tabular h-8 w-20 px-2 text-xs" />
+            <Input id={strokeId} dir="ltr" inputMode="decimal" value={strokeAmount} onChange={(event) => setStrokeAmount(event.target.value)} className="tabular h-8 w-20 px-2 text-xs" />
           </div>
           <Button
             variant="outline"
@@ -276,10 +284,10 @@ export function EditPanel({ file, onCommit, onUndo, onRedo }: EditPanelProps) {
                 if (result.svg === source) toast.info("Nothing to change.");
                 else {
                   onCommit(result.svg);
-                  toast.success(`Stroke width changed in ${plural(result.count, "place")}`);
+                  toast.success(<Notice text={() => plural(result.count, "Stroke width changed in {count} place", "Stroke width changed in {count} places")} />);
                 }
               } catch (error) {
-                toast.error(error instanceof Error ? error.message : "The stroke width could not be changed.");
+                toast.error(<Problem error={error} fallback="The stroke width could not be changed." />);
               }
             }}
           >

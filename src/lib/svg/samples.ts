@@ -31,13 +31,15 @@ export const SAMPLES: Sample[] = [
   { name: "untrusted-example.svg", label: "Untrusted example", hint: "Carries a script, event handlers and remote references", markup: UNSAFE_MARKUP },
 ];
 
-export async function loadSample(sample: Sample): Promise<{ name: string; text: string }> {
-  if (sample.markup !== undefined) return { name: sample.name, text: sample.markup };
+type BundledSample = { name: string; text: string; bundled: true };
+
+export async function loadSample(sample: Sample): Promise<BundledSample> {
+  if (sample.markup !== undefined) return { bundled: true, name: sample.name, text: sample.markup };
   const response = await fetch(sample.path!);
   if (!response.ok) throw new Error(`Could not load ${sample.name}`);
-  return { name: sample.name, text: await response.text() };
+  return { bundled: true, name: sample.name, text: await response.text() };
 }
 
-export async function loadSamples(): Promise<{ name: string; text: string }[]> {
+export async function loadSamples(): Promise<BundledSample[]> {
   return Promise.all(SAMPLES.map(loadSample));
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale } from "@/use-locale";
+import { sampleCopy } from "@/lib/svg/sample-copy";
 import { type Outcome, processSvg } from "@/lib/svg/optimize";
 import { looksLikeSvg, normalizeInput } from "@/lib/svg/parse";
 import type { Settings } from "@/lib/svg/plugins";
@@ -9,6 +11,7 @@ import { compareSvgs, type Diff } from "@/lib/svg/raster";
 export type SvgFile = {
   id: string;
   name: string;
+  bundled?: boolean;
   /** The markup exactly as it was added. "Reset" goes back to it. */
   original: string;
   /** The markup being worked on: the original plus any edits. */
@@ -30,8 +33,18 @@ let nextId = 1;
 
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+// Translate pristine bundled templates only. The first edit freezes the exact text the user saw,
+// including the reset target and history. A pasted or uploaded file never enters this path.
+function materialize(file: SvgFile, lang: string): SvgFile {
+  if (!file.bundled) return file;
+  const source = sampleCopy(file.original, lang);
+  return { ...file, source, original: source };
+}
+
 export function useWorkspace(settings: Settings) {
-  const [files, setFiles] = useState<SvgFile[]>([]);
+  const lang = useLocale();
+  const [entries, setFiles] = useState<SvgFile[]>([]);
+  const files = useMemo(() => entries.map((file) => materialize(file, lang)), [entries, lang]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   /** The most recent successful result per file, shown while the markup is temporarily invalid. */
@@ -96,7 +109,7 @@ export function useWorkspace(settings: Settings) {
     };
   }, [files, settings, activeId]);
 
-  const addSvgs = useCallback((items: { name: string; text: string }[]): AddResult => {
+  const addSvgs = useCallback((items: { name: string; text: string; bundled?: boolean }[]): AddResult => {
     const result: AddResult = { added: 0, rejected: [], tooLarge: [] };
     const fresh: SvgFile[] = [];
     for (const item of items) {
@@ -109,7 +122,7 @@ export function useWorkspace(settings: Settings) {
         continue;
       }
       const source = normalizeInput(item.text);
-      fresh.push({ id: `svg-${nextId++}`, name: item.name, original: source, source, past: [], future: [] });
+      fresh.push({ id: `svg-${nextId++}`, name: item.name, bundled: item.bundled, original: source, source, past: [], future: [] });
     }
     result.added = fresh.length;
     if (fresh.length > 0) {
@@ -121,15 +134,18 @@ export function useWorkspace(settings: Settings) {
 
   /** Typing in the code view. The text area keeps its own undo history for this. */
   const setSource = useCallback((id: string, source: string) => {
-    setFiles((previous) => previous.map((f) => (f.id === id ? { ...f, source } : f)));
-  }, []);
+    setFiles((previous) => previous.map((f) => (f.id === id ? { ...materialize(f, lang), bundled: false, source } : f)));
+  }, [lang]);
 
   /** An edit made by a tool. The previous markup is remembered so it can be undone. */
   const commit = useCallback((id: string, source: string) => {
-    setFiles((previous) =>
-      previous.map((f) => (f.id === id && f.source !== source ? { ...f, source, past: [...f.past, f.source].slice(-HISTORY_LIMIT), future: [] } : f)),
-    );
-  }, []);
+    setFiles((previous) => previous.map((entry) => {
+      if (entry.id !== id) return entry;
+      const file = materialize(entry, lang);
+      if (file.source === source) return entry;
+      return { ...file, bundled: false, source, past: [...file.past, file.source].slice(-HISTORY_LIMIT), future: [] };
+    }));
+  }, [lang]);
 
   const undo = useCallback((id: string) => {
     setFiles((previous) =>

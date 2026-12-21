@@ -1,5 +1,8 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Columns2, Diff as DiffIcon, Maximize, Minus, Plus, SplitSquareHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -153,6 +156,7 @@ interface CompareViewProps {
 }
 
 export function CompareView({ before, after, width, height, diff, className }: CompareViewProps) {
+  const lang = useLocale();
   const [mode, setMode] = useState<Mode>("slider");
   const [backdrop, setBackdrop] = useState<Backdrop>("checker");
   const [view, setView] = useState<View>(FIT);
@@ -270,7 +274,7 @@ export function CompareView({ before, after, width, height, diff, className }: C
             </Tooltip>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ms-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => zoomAt(0.8, panelWidth / 2, panelHeight / 2)}>
             <Minus />
           </Button>
@@ -278,15 +282,17 @@ export function CompareView({ before, after, width, height, diff, className }: C
             type="button"
             onClick={actualSize}
             className="tabular w-14 rounded-md py-1 text-center text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={`Zoom ${Math.round(zoom * 100)} percent. Show at actual size`}
-            title="Show at actual size (100%)"
+            translate="no"
+            aria-label={t("Zoom {zoom} percent. Show at actual size", { zoom: Math.round(zoom * 100) })}
+            title={t("Show at actual size (100%)")}
+            dir="ltr"
           >
-            {zoom >= 10 ? Math.round(zoom * 100).toLocaleString("en") : Math.round(zoom * 100)}%
+            {zoom >= 10 ? Math.round(zoom * 100).toLocaleString(lang) : Math.round(zoom * 100)}%
           </button>
           <Button variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={() => zoomAt(1.25, panelWidth / 2, panelHeight / 2)}>
             <Plus />
           </Button>
-          <Button variant="ghost" size="sm" onClick={fit} aria-label="Fit to view">
+          <Button variant="ghost" size="sm" className="h-auto min-h-8 max-w-36 whitespace-normal" onClick={fit} aria-label="Fit to view">
             <Maximize /> Fit
           </Button>
         </div>

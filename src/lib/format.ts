@@ -19,7 +19,3 @@ export function formatPercent(value: number): string {
   const text = Math.abs(value) >= 10 ? Math.abs(value).toFixed(0) : Math.abs(value).toFixed(1);
   return value > 0 ? `−${text}%` : `+${text}%`;
 }
-
-export function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
-}

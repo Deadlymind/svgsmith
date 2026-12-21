@@ -1,5 +1,8 @@
 "use client";
 
+import { t, plural } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
 import { useId } from "react";
 import { RotateCcw, ShieldCheck } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -37,6 +40,7 @@ const GROUPS: { id: PluginGroup; title: string; blurb: string }[] = [
 ];
 
 export function OptimizePanel({ settings, onChange }: { settings: Settings; onChange: SettingsUpdater }) {
+  useLocale();
   const preset = matchingPreset(settings);
   const precisionId = useId();
   const setPlugin = (id: string, value: boolean) => onChange((s) => ({ ...s, plugins: { ...s.plugins, [id]: value } }));
@@ -91,8 +95,8 @@ export function OptimizePanel({ settings, onChange }: { settings: Settings; onCh
           <Label htmlFor={precisionId} className="text-[13px] font-medium">
             Number precision
           </Label>
-          <span className="tabular text-[13px] text-muted-foreground">
-            {settings.precision} decimal{settings.precision === 1 ? "" : "s"}
+          <span translate="no" className="tabular text-end text-[13px] text-muted-foreground">
+            {plural(settings.precision, "{count} decimal", "{count} decimals")}
           </span>
         </div>
         <Slider
@@ -133,8 +137,8 @@ export function OptimizePanel({ settings, onChange }: { settings: Settings; onCh
               <AccordionTrigger className="py-3 text-[13px] hover:no-underline">
                 <span className="flex flex-1 items-center justify-between gap-2 pr-2">
                   <span className="font-semibold">{group.title}</span>
-                  <span className="tabular text-xs font-normal text-muted-foreground">
-                    {on} of {plugins.length} on
+                  <span translate="no" className="tabular text-end text-xs font-normal text-muted-foreground">
+                    {t("{on} of {total} on", { on, total: plugins.length })}
                   </span>
                 </span>
               </AccordionTrigger>

@@ -1,5 +1,8 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+
 import { useDeferredValue, useId, useMemo, useRef } from "react";
 import { HIGHLIGHT_LIMIT, highlightCode, highlightXml } from "@/lib/svg/highlight";
 import { cn } from "@/lib/utils";
@@ -27,6 +30,7 @@ interface CodeEditorProps {
  * area does all the editing, selection and undo; the layer underneath only supplies colour.
  */
 export function CodeEditor({ value, onChange, errorLine, label, className }: CodeEditorProps) {
+  useLocale();
   const gutter = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLPreElement>(null);
   const errorId = useId();
@@ -39,7 +43,7 @@ export function CodeEditor({ value, onChange, errorLine, label, className }: Cod
   const gutterWidth = Math.max(3, String(lines).length) * 8 + 20;
 
   return (
-    <div className={cn("relative overflow-hidden rounded-lg border bg-card", className)}>
+    <div dir="ltr" className={cn("relative overflow-hidden rounded-lg border bg-card", className)}>
       <div
         ref={gutter}
         aria-hidden="true"
@@ -64,6 +68,8 @@ export function CodeEditor({ value, onChange, errorLine, label, className }: Cod
         />
       )}
       <textarea
+        translate="no"
+        dir="ltr"
         aria-label={label}
         aria-invalid={errorLine !== undefined}
         aria-describedby={errorLine !== undefined ? errorId : undefined}
@@ -88,8 +94,8 @@ export function CodeEditor({ value, onChange, errorLine, label, className }: Cod
         )}
         style={{ left: gutterWidth, width: `calc(100% - ${gutterWidth}px)`, padding: PADDING }}
       />
-      <span id={errorId} className="sr-only">
-        {errorLine !== undefined ? `Syntax error on line ${errorLine}` : ""}
+      <span translate="no" id={errorId} className="sr-only">
+        {errorLine !== undefined ? t("Syntax error on line {line}", { line: errorLine }) : ""}
       </span>
     </div>
   );
@@ -117,10 +123,10 @@ export function CodeBlock({ code, language = "xml", wrap = false, label, classNa
   );
   if (html === null) {
     return (
-      <pre tabIndex={0} role="region" aria-label={label} className={shared}>
+      <pre dir="ltr" tabIndex={0} role="region" aria-label={label} className={shared}>
         {code}
       </pre>
     );
   }
-  return <pre tabIndex={0} role="region" aria-label={label} className={shared} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <pre dir="ltr" tabIndex={0} role="region" aria-label={label} className={shared} dangerouslySetInnerHTML={{ __html: html }} />;
 }
