@@ -48,7 +48,7 @@ export function FileList({ files, activeId, outcomes, diffs, onSelect, onRemove,
                 <Thumb source={file.source} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium">{file.name}</span>
+                <span translate="no" className="block truncate text-[13px] font-medium">{file.name}</span>
                 <span className="tabular flex items-center gap-1.5 text-[11px] whitespace-nowrap text-muted-foreground">
                   {!outcome ? (
                     <>
