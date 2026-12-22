@@ -1,0 +1,217 @@
+"use client";
+import { Feather, RotateCcw } from "lucide-react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { plural, t } from "@/i18n";
+import { toast } from "@/kit";
+import { difference } from "@/components/parts/use-difference";
+import { amount } from "@/lib/format";
+import { inBackground } from "@/lib/svg/background";
+import type { Step } from "@/lib/svg/optimize";
+import { DEFAULT_SETTINGS, matchingPreset, PLUGIN_BY_ID, PLUGINS, PRESETS, type Settings } from "@/lib/svg/plugins";
+import { stepName } from "@/lib/svg/step-names";
+import { findLightest } from "./use-stops";
+import type { Desk } from "./use-work";
+
+/** Steps of the measurement that belong to other switches than those of the plugins. */
+const isOn = (id: string, settings: Settings): boolean => (id === "clean" ? settings.sanitize : id === "pretty" ? settings.pretty : id === "blanks" ? !settings.pretty : Boolean(settings.plugins[id]));
+const HINTS: Record<string, string> = {
+  clean: "Removes <script>, event handlers, remote images, external <use> targets and CSS imports from the output.",
+  blanks: "Everything goes on one line. Text keeps the spaces it needs.",
+  pretty: "Indents the markup so it is easy to read. Off writes a single minified line.",
+};
+const hintOf = (id: string) => HINTS[id] ?? PLUGIN_BY_ID.get(id)?.hint ?? "";
+
+/** "−1,110", or "+612" for a step that makes the file longer. */
+const signed = (saved: number) => (saved > 0 ? `−${amount(saved)}` : saved < 0 ? `+${amount(-saved)}` : "0");
+
+type Memory = { of: string; order: string[]; saved: Record<string, number> };
+/** What each step took off the last time it was on. The rows stay in their places while one of them is switched off. */
+function remember(memory: Memory, of: string, steps: readonly Step[]): Memory {
+  const fresh = steps.filter(({ saved }) => saved !== 0);
+  if (memory.of !== of) {
+    const order = [...fresh].sort((a, b) => Math.abs(b.saved) - Math.abs(a.saved)).map(({ id }) => id);
+    return { of, order, saved: Object.fromEntries(fresh.map(({ id, saved }) => [id, saved])) };
+  }
+  if (fresh.every(({ id, saved }) => memory.saved[id] === saved)) return memory;
+  return { of, order: [...memory.order, ...fresh.map(({ id }) => id).filter((id) => !memory.order.includes(id))], saved: { ...memory.saved, ...Object.fromEntries(fresh.map(({ id, saved }) => [id, saved])) } };
+}
+
+type Trial = { saved: number; changes: boolean };
+
+type Props = {
+  desk: Desk;
+  /** Those of the file on the bench, or added up over all files. */
+  steps: readonly Step[];
+  /** What the steps belong to: another file is measured afresh. */
+  of: string;
+  /** The weight of the result, to compare switched-off steps with. */
+  weight: number;
+  sources: readonly string[];
+};
+
+export function StepsPanel({ desk, steps, of, weight, sources }: Props) {
+  const { settings } = desk.work;
+  const [memory, setMemory] = useState<Memory>(() => remember({ of: "", order: [], saved: {} }, of, steps));
+  const next = remember(memory, of, steps);
+  if (next !== memory) setMemory(next);
+  const [explain, setExplain] = useState(false);
+  const [search, setSearch] = useState<number | null>(null);
+  const [trial, setTrial] = useState<{ settings: Settings; sources: readonly string[]; busy: boolean; found: Record<string, Trial> } | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const turn = (id: string, on: boolean) => {
+    if (id === "clean") desk.set({ sanitize: on });
+    else if (id === "pretty") desk.set({ pretty: on });
+    else if (id === "blanks") desk.set({ pretty: !on });
+    else desk.set({ plugins: { ...settings.plugins, [id]: on } });
+  };
+  const turnAll = (ids: readonly string[], on: boolean) => desk.set({ plugins: { ...settings.plugins, ...Object.fromEntries(ids.map((id) => [id, on])) } });
+
+  const worked = next.order;
+  const idle = PLUGINS.filter(({ id }) => settings.plugins[id] && !worked.includes(id));
+  const off = PLUGINS.filter(({ id }) => !settings.plugins[id] && !worked.includes(id));
+  const most = Math.max(1, ...worked.map((id) => Math.abs(next.saved[id])));
+  const now = Object.fromEntries(steps.map(({ id, saved }) => [id, saved]));
+  const preset = matchingPreset(settings);
+  const tried = trial && trial.settings === settings && trial.sources.length === sources.length && trial.sources.every((source, index) => source === sources[index]) ? trial : null;
+
+  const lightest = async () => {
+    const started = settings;
+    setSearch(0);
+    const found = await findLightest(sources, started, () => alive.current, setSearch);
+    if (!alive.current) return;
+    setSearch(null);
+    if (found === null) {
+      toast(t("Even with 8 decimals some pixels change. A step other than the rounding does that."));
+      return;
+    }
+    desk.set({ precision: found });
+    toast.success(plural(found, "{count} decimal is enough: no pixel changes visibly.", "{count} decimals are enough: no pixel changes visibly."), found === started.precision ? undefined : { action: { label: t("Undo"), onClick: desk.history.undo } });
+  };
+  const tryOut = async () => {
+    const found: Record<string, Trial> = {};
+    const about = { settings, sources };
+    setTrial({ ...about, busy: true, found });
+    for (const { id } of off) {
+      let [bytes, changes] = [0, false];
+      for (const source of sources) {
+        const outcome = await inBackground(source, { ...settings, plugins: { ...settings.plugins, [id]: true } }, () => alive.current);
+        if (!alive.current) return;
+        if (outcome?.status !== "ok") continue;
+        bytes += outcome.after.raw;
+        const diff = await difference(source, outcome.output);
+        if (diff && (diff.changed > 0 || diff.ratioChanged)) changes = true;
+      }
+      found[id] = { saved: weight - bytes, changes };
+      setTrial({ ...about, busy: true, found: { ...found } });
+    }
+    setTrial({ ...about, busy: false, found });
+  };
+
+  const row = (id: string, value: string | null, share: number, more?: string) => {
+    const on = isOn(id, settings);
+    return (
+      <li key={id} style={{ "--share": share } as CSSProperties} data-off={!on || undefined}>
+        <label className="switch" title={explain ? undefined : t(hintOf(id))}>
+          <input type="checkbox" role="switch" checked={on} onChange={(event) => turn(id, event.currentTarget.checked)} />
+          <span>{t(stepName(id))}</span>
+          {explain ? <small>{t(hintOf(id))}</small> : null}
+          {more ? <small className="step-more">{more}</small> : null}
+        </label>
+        {value === null ? null : <b dir="ltr">{value}</b>}
+      </li>
+    );
+  };
+
+  return (
+    <>
+      <div className="panel-head">
+        <h2>Steps</h2>
+        <button type="button" className="icon-button" aria-label={t("Reset all settings")} title={t("Reset all settings")} disabled={preset === "default" && settings.sanitize && !settings.pretty} onClick={() => desk.set({ ...DEFAULT_SETTINGS })}>
+          <RotateCcw size={18} aria-hidden="true" />
+        </button>
+      </div>
+      <fieldset className="field">
+        <legend>Preset</legend>
+        <div className="choice">
+          {PRESETS.map(({ id, label, hint, settings: { precision, multipass, plugins } }) => (
+            <label key={id} title={t(hint)}>
+              <input type="radio" name="preset" checked={preset === id} onChange={() => desk.set({ precision, multipass, plugins })} />
+              <span>{t(label)}</span>
+            </label>
+          ))}
+        </div>
+        <p className="note">{preset ? t(PRESETS.find(({ id }) => id === preset)?.hint ?? "") : t("Custom: you have changed individual options.")}</p>
+      </fieldset>
+      <button type="button" className="button small wide" disabled={search !== null || !sources.length} aria-busy={search !== null} onClick={() => void lightest()}>
+        <Feather size={17} aria-hidden="true" />
+        {search === null ? t("Fewest decimals that look the same") : plural(search, "Trying {count} decimal…", "Trying {count} decimals…")}
+      </button>
+      <div className="switches">
+        <label className="switch">
+          <input type="checkbox" role="switch" checked={settings.multipass} onChange={(event) => desk.set({ multipass: event.currentTarget.checked })} />
+          <span>Multipass</span>
+          <small>Repeats the optimisation until the file stops shrinking.</small>
+        </label>
+        <label className="switch">
+          <input type="checkbox" role="switch" checked={settings.pretty} onChange={(event) => desk.set({ pretty: event.currentTarget.checked })} />
+          <span>Prettify output</span>
+          <small>{t(HINTS.pretty)}</small>
+        </label>
+        <label className="switch">
+          <input type="checkbox" role="switch" checked={settings.sanitize} onChange={(event) => desk.set({ sanitize: event.currentTarget.checked })} />
+          <span>Strip scripts and external references</span>
+          <small>{t(HINTS.clean)}</small>
+        </label>
+      </div>
+
+      <div className="steps-title">
+        <h3>What each step took off</h3>
+        <button type="button" className="plain-button" aria-pressed={explain} onClick={() => setExplain((before) => !before)}>
+          {explain ? t("Hide the explanations") : t("Explain the steps")}
+        </button>
+      </div>
+      {worked.length ? (
+        <ul className="steps-list">{worked.map((id) => row(id, isOn(id, settings) ? signed(now[id] ?? 0) : t("off, was {bytes}", { bytes: signed(next.saved[id]) }), isOn(id, settings) ? Math.abs(now[id] ?? 0) / most : 0))}</ul>
+      ) : (
+        <p className="note">{sources.length ? t("Nothing to take off: this file is as short as these steps can make it.") : t("Open a file to see what each step saves in it.")}</p>
+      )}
+
+      <details className="steps-more">
+        <summary>{plural(idle.length, "{count} step found nothing to do", "{count} steps found nothing to do")}</summary>
+        <ul className="steps-list">{idle.map(({ id }) => row(id, null, 0))}</ul>
+        {idle.length ? (
+          <button type="button" className="button small" onClick={() => turnAll(idle.map(({ id }) => id), false)}>
+            Switch all of these off
+          </button>
+        ) : null}
+      </details>
+      <details className="steps-more">
+        <summary>{plural(off.length, "{count} step is switched off", "{count} steps are switched off")}</summary>
+        <p className="note">They can change how the file looks or works, so they wait for you.</p>
+        {off.length && sources.length ? (
+          <button type="button" className="button small" disabled={tried?.busy} aria-busy={tried?.busy} onClick={() => void tryOut()}>
+            {tried?.busy ? t("Trying them one by one…") : t("Try what they would save")}
+          </button>
+        ) : null}
+        <ul className="steps-list">
+          {off.map(({ id }) => {
+            const found = tried?.found[id];
+            return row(id, found ? signed(found.saved) : null, 0, found?.changes ? t("The picture changes.") : undefined);
+          })}
+        </ul>
+        {off.length ? (
+          <button type="button" className="button small" onClick={() => turnAll(off.map(({ id }) => id), true)}>
+            Switch all of these on
+          </button>
+        ) : null}
+      </details>
+    </>
+  );
+}

@@ -2,8 +2,8 @@ import { appManifest } from "@/kit/manifest";
 import { siteConfig } from "@/lib/site";
 
 export const dynamic = "force-static";
-export default () =>
-  appManifest("svgsmith", {
+export default function manifest() {
+  return appManifest("svgsmith", {
     description: siteConfig.description,
     themeColor: "#dce9e6",
     backgroundColor: "#dce9e6",
@@ -12,3 +12,4 @@ export default () =>
       { name: "Common questions", url: "/faq/" },
     ],
   });
+}

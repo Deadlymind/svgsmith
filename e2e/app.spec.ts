@@ -25,7 +25,7 @@ test.describe("the rhinoceros on the home page", () => {
     expect(await weight(page)).toBe(bytes(await code(page)));
     const start = await weight(page);
     // All stops have been compared once the marks of the coarse ones are there.
-    await expect(page.locator(".ruler-stops [data-changed]").first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".ruler-stops [data-changed]")).not.toHaveCount(0, { timeout: 15_000 });
     await expect(page.locator(".hero-changed")).toContainText(/\d/);
     await settle(page, 1500);
     await shoot(page, "hero-rest");
@@ -131,4 +131,319 @@ test("the home page fits a phone in every width", async ({ page }) => {
   await page.setViewportSize(sizes.phone);
   await settle(page, 1500);
   await shoot(page, "hero-phone");
+});
+
+const plainWeight = (text: string) => Number(text.replace(/\D/g, ""));
+const tool = {
+  open: async (page: Page, query = "") => {
+    await page.goto(`/optimize/${query}`);
+    await settle(page, 500);
+  },
+  weight: async (page: Page) => plainWeight(await page.locator(".weight strong").innerText()),
+  code: (page: Page) => page.getByRole("region", { name: /^Optimised markup of/ }).innerText(),
+  drawer: (page: Page, name: string) => page.locator(".rail").getByRole("button", { name, exact: true }).click(),
+  give: (page: Page, files: Record<string, string>) =>
+    page.locator('input[type="file"]').setInputFiles(Object.entries(files).map(([name, text]) => ({ name, mimeType: "image/svg+xml", buffer: Buffer.from(text) }))),
+  save: async (page: Page, name: string | RegExp) => (await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name, exact: typeof name === "string" }).first().click()]))[0],
+  points: (page: Page) =>
+    page.locator(".canvas svg.marks").last().evaluate((svg) => {
+      const { left, top, width, height } = svg.getBoundingClientRect();
+      const [x0, y0, w, h] = (svg.getAttribute("viewBox") ?? "0 0 1 1").split(" ").map(Number);
+      const d = svg.querySelector(".marks-point:not(.under)")?.getAttribute("d") ?? "";
+      return [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({ x: left + ((Number(x) - x0) * width) / w, y: top + ((Number(y) - y0) * height) / h }));
+    }),
+};
+const square = (colour: string, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><!-- made by hand --><rect x="4.00001" y="4" width="${size - 8}" height="${size - 8}" fill="${colour}"/></svg>`;
+
+test.describe("the workspace", () => {
+  test("opens with a drawing, says what it weighs and saves exactly what it shows", async ({ page }) => {
+    const problems = watch(page);
+    const elsewhere: string[] = [];
+    page.on("request", (request) => {
+      if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== new URL(page.url()).origin) elsewhere.push(request.url());
+    });
+    await tool.open(page);
+    await expect(page.locator(".verdict")).toContainText("Pixel check", { timeout: 15_000 });
+    await shoot(page, "tool-first");
+    const code = await tool.code(page);
+    expect(await tool.weight(page)).toBe(bytes(code));
+    const download = await tool.save(page, "Download SVG");
+    expect(download.suggestedFilename()).toBe("rhinoceros.min.svg");
+    expect((await contentOf(download)).toString()).toBe(code);
+
+    // The ruler takes digits away, and every stop says beforehand what the file will weigh there.
+    const slider = page.getByRole("slider", { name: "Decimals" });
+    await slider.focus();
+    await page.keyboard.press("Home");
+    await expect.poll(() => tool.code(page)).not.toMatch(/ d="[^"]*\.\d/);
+    expect(await tool.weight(page)).toBe(plainWeight(await page.locator(".ruler-stops [data-now] small").innerText()));
+    await expect(page.locator(".verdict")).toHaveAttribute("data-verdict", "different", { timeout: 15_000 });
+    await expect(page.locator(".ruler-stops small")).toHaveCount(9);
+    await page.locator(".verdict").click();
+    await settle(page, 700);
+    await shoot(page, "tool-difference");
+    expect(problems).toEqual([]);
+    expect(elsewhere).toEqual([]);
+  });
+
+  test("takes a dragged point back and forth, and finds the work again after a reload", async ({ page }) => {
+    await tool.open(page);
+    const before = await tool.code(page);
+    const all = await tool.points(page);
+    expect(all.length).toBeGreaterThan(60);
+    const top = [...all].sort((a, b) => a.y - b.y)[0];
+    await page.mouse.move(top.x, top.y);
+    await expect(page.locator(".ring.hover")).toBeVisible();
+    await page.mouse.down();
+    await page.mouse.move(top.x + 20, top.y + 40, { steps: 5 });
+    await page.mouse.move(top.x + 30, top.y + 90, { steps: 5 });
+    await expect.poll(() => tool.code(page), { timeout: 20_000 }).not.toBe(before);
+    await page.mouse.up();
+    await expect(page.getByRole("group", { name: "Point" })).toBeVisible();
+    await settle(page, 900);
+    await shoot(page, "tool-dragged");
+    const after = await tool.code(page);
+    expect(await tool.weight(page)).toBe(bytes(after));
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => tool.code(page)).toBe(before);
+    await page.keyboard.press("Control+Shift+z");
+    await expect.poll(() => tool.code(page)).toBe(after);
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await settle(page, 500);
+    await expect.poll(() => tool.code(page)).toBe(after);
+  });
+
+  test("shows where the markup is broken and takes typing back", async ({ page }) => {
+    await tool.open(page);
+    await tool.give(page, { "square.svg": square("#ff0000") });
+    await page.getByRole("radio", { name: "Source" }).check();
+    const field = page.getByRole("textbox", { name: "Source of square.svg" });
+    await expect(field).toHaveValue(square("#ff0000"));
+    await field.focus();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\n<oops", { delay: 20 });
+    await expect(page.getByRole("alert")).toContainText("The markup has an error");
+    await settle(page, 400);
+    await shoot(page, "tool-error");
+    await page.getByRole("button", { name: "Go to line 2" }).click();
+    await expect(field).toBeFocused();
+    // Saving explains itself instead of doing nothing.
+    await page.getByRole("button", { name: "Download SVG" }).click();
+    await expect(page.locator(".k-toasts")).toContainText("Fix the markup in the code view first");
+    await field.focus();
+    await page.keyboard.press("Control+z");
+    await expect(field).toHaveValue(square("#ff0000"));
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await field.fill(square("#00ff00"));
+    await page.getByRole("radio", { name: "Result" }).check();
+    await expect.poll(() => tool.code(page)).toMatch(/#0f0/);
+  });
+
+  test("edits colours, viewBox, lines and names, each with a way back", async ({ page }) => {
+    await tool.open(page);
+    const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#123456" stroke-width="2"><path d="M6 6h12v12H6z"/></svg>';
+    await tool.give(page, { "frame.svg": source });
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("frame.svg");
+    await tool.drawer(page, "Edit");
+    const drawer = page.locator(".drawer");
+    await drawer.getByRole("textbox", { name: "Replace #123456 with" }).fill("teal");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => tool.code(page)).toContain("teal");
+    await drawer.getByRole("button", { name: "Crop to content" }).click();
+    await expect.poll(() => tool.code(page)).toContain('viewBox="5 5 14 14"');
+    await drawer.getByRole("button", { name: "Add", exact: true }).click();
+    await expect.poll(() => tool.code(page)).toContain('viewBox="3 3 18 18"');
+    await drawer.getByRole("button", { name: "Apply" }).click();
+    await expect.poll(() => tool.code(page)).toContain('stroke-width="3"');
+    await drawer.getByRole("textbox", { name: "Title" }).fill("A frame");
+    await expect.poll(() => tool.code(page)).toContain("<title");
+    await settle(page, 400);
+    await shoot(page, "tool-edit");
+    await drawer.getByRole("button", { name: "Reset to original" }).click();
+    await expect.poll(() => tool.code(page)).toContain("#123456");
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => tool.code(page)).toContain("teal");
+  });
+
+  test("exports pictures, components, Android and data URIs", async ({ page }) => {
+    await tool.open(page);
+    await tool.drawer(page, "Export");
+    const drawer = page.locator(".drawer");
+    await settle(page, 300);
+    await shoot(page, "tool-export-image");
+    await drawer.getByLabel("Width (px)").fill("640");
+    const png = await contentOf(await tool.save(page, /^Download PNG/));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([640, 640]);
+    await drawer.getByRole("radio", { name: "Component" }).check();
+    await expect(drawer.locator("pre")).toContainText("export function Rhinoceros(props: SVGProps<SVGSVGElement>)");
+    await drawer.getByRole("radio", { name: "Vue" }).check();
+    await expect(drawer.locator("pre")).toContainText("<template>");
+    await drawer.getByRole("radio", { name: "Svelte" }).check();
+    await expect(drawer.locator("pre")).toContainText("$props()");
+    await settle(page, 300);
+    await shoot(page, "tool-export-component");
+    await drawer.getByRole("radio", { name: "Android" }).check();
+    await expect(drawer.locator("pre")).toContainText("android:pathData");
+    await drawer.getByRole("radio", { name: "Data URI" }).check();
+    await expect(drawer.locator("pre").first()).toContainText("data:image/svg+xml");
+    await drawer.getByRole("radio", { name: "Favicons" }).check();
+    const files = Object.keys(unzipSync(await contentOf(await tool.save(page, "Download favicon set"))));
+    expect(files).toEqual(expect.arrayContaining(["icon.svg", "favicon-16x16.png", "apple-touch-icon.png", "icon-512.png"]));
+  });
+
+  test("switches single steps off and finds the fewest decimals", async ({ page }) => {
+    await tool.open(page);
+    await tool.give(page, { "square.svg": square("#ff0000") });
+    await expect.poll(() => tool.code(page)).not.toContain("made by hand");
+    const light = await tool.weight(page);
+    const drawer = page.locator(".drawer");
+    await drawer.getByRole("switch", { name: "Remove comments" }).uncheck();
+    await expect.poll(() => tool.code(page)).toContain("made by hand");
+    expect(await tool.weight(page)).toBeGreaterThan(light);
+    await settle(page, 500);
+    await shoot(page, "tool-steps");
+    await drawer.getByRole("button", { name: "Fewest decimals that look the same" }).click();
+    await expect(page.locator(".k-toasts")).toContainText("0 decimals are enough", { timeout: 20_000 });
+    await expect(page.getByRole("slider", { name: "Decimals" })).toHaveValue("0");
+    await drawer.getByRole("button", { name: "Reset all settings" }).click();
+    await expect.poll(() => tool.weight(page)).toBe(light);
+  });
+
+  test("checks a set, brings it into line and joins it to one sprite", async ({ page }) => {
+    const problems = watch(page);
+    await tool.open(page);
+    await tool.drawer(page, "Files");
+    await page.locator(".drawer").getByRole("button", { name: /^Smithy icons/ }).click();
+    await expect(page.locator(".family-check p")).toContainText("4 files stand out", { timeout: 20_000 });
+    await settle(page, 800);
+    await shoot(page, "tool-set");
+    await page.getByRole("button", { name: "Make them match" }).click();
+    await expect(page.locator(".family-check p")).toContainText("agree", { timeout: 20_000 });
+    const sprite = (await contentOf(await tool.save(page, "Save the sprite"))).toString();
+    expect(sprite.match(/<symbol /g)).toHaveLength(12);
+    await page.getByRole("radio", { name: "In your page" }).check();
+    await expect(page.locator(".sprite pre")).toContainText("sprite.svg#");
+    await settle(page, 300);
+    await shoot(page, "tool-set-use");
+    const zip = unzipSync(await contentOf(await tool.save(page, "Download all as ZIP")));
+    expect(Object.keys(zip).filter((name) => name.endsWith(".svg"))).toHaveLength(12);
+    const summary = Object.entries(zip).find(([name]) => name.endsWith(".csv"));
+    expect(Buffer.from(summary?.[1] ?? []).toString()).toContain("hammer.svg");
+    // Taking all of them away can be taken back.
+    await page.getByRole("button", { name: "Remove all" }).click();
+    await expect(page.getByRole("heading", { name: "Nothing on the bench" })).toBeVisible();
+    await settle(page, 300);
+    await shoot(page, "tool-empty");
+    await page.keyboard.press("Control+z");
+    await expect(page.locator(".family-grid li")).toHaveCount(12);
+    expect(problems).toEqual([]);
+  });
+
+  test("says what it stripped, and nothing of it ever runs", async ({ page }) => {
+    const wanted: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("example.invalid")) wanted.push(request.url());
+    });
+    await tool.open(page);
+    await tool.drawer(page, "Files");
+    await page.locator(".drawer").getByRole("button", { name: /^Untrusted example/ }).click();
+    await expect(page.locator(".notice")).toContainText("Stripped");
+    expect(await tool.code(page)).not.toMatch(/script|onclick|example\.invalid/i);
+    for (const mode of ["Slider", "Side by side", "Difference", "Points"]) await page.getByRole("radio", { name: mode }).check();
+    await tool.drawer(page, "Steps");
+    await page.locator(".switches").getByRole("switch", { name: "Strip scripts and external references" }).uncheck();
+    await expect(page.locator(".notice")).toContainText("Script stripping is off");
+    await expect.poll(() => tool.code(page)).toContain("script");
+    await page.getByRole("button", { name: "Strip them" }).click();
+    await expect.poll(() => tool.code(page)).not.toContain("script");
+    expect(await page.evaluate(() => (window as { __svgsmithProbe?: string }).__svgsmithProbe)).toBeUndefined();
+    expect(wanted).toEqual([]);
+  });
+
+  test("names the files it leaves out", async ({ page }) => {
+    await tool.open(page);
+    await tool.give(page, { "good.svg": square("#0000ff"), "letter.svg": "Dear Sir or Madam" });
+    await expect(page.locator(".k-toasts")).toContainText("letter.svg");
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("good.svg");
+  });
+
+  test("compares before and after in three ways", async ({ page }) => {
+    await tool.open(page);
+    await page.getByRole("radio", { name: "Slider" }).check();
+    await settle(page, 300);
+    const divider = page.getByRole("slider", { name: /^Position of the divider/ });
+    await divider.focus();
+    await page.keyboard.press("Shift+ArrowLeft");
+    await expect(divider).toHaveAttribute("aria-valuenow", "40");
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await settle(page, 300);
+    await shoot(page, "tool-slider");
+    await page.getByRole("radio", { name: "Side by side" }).check();
+    await settle(page, 300);
+    await shoot(page, "tool-side");
+    await page.getByRole("button", { name: "Fit to view" }).click();
+    await expect(page.locator(".board-zoom")).toHaveText("Fitted");
+  });
+});
+
+test.describe("the workspace on a phone", () => {
+  test.use({ viewport: sizes.phone, hasTouch: true });
+
+  test("edits a point, reads the code and saves", async ({ page }) => {
+    const problems = watch(page);
+    await tool.open(page);
+    await shoot(page, "phone-tool");
+    expect(await overflow(page)).toEqual([]);
+    const before = await tool.weight(page);
+    const top = [...(await tool.points(page))].sort((a, b) => a.y - b.y)[0];
+    await page.touchscreen.tap(top.x, top.y);
+    const group = page.getByRole("group", { name: "Point" });
+    await expect(group).toBeVisible();
+    await group.getByLabel("Y").fill("20");
+    await page.keyboard.press("Enter");
+    await settle(page, 700);
+    await shoot(page, "phone-point");
+    for (const name of ["Steps", "Edit", "Files", "Export", "Code"]) {
+      await tool.drawer(page, name);
+      await settle(page, 300);
+      expect(await overflow(page), name).toEqual([]);
+      await shoot(page, `phone-${name.toLowerCase()}`);
+    }
+    const code = await tool.code(page);
+    expect(await tool.weight(page)).toBe(bytes(code));
+    expect((await contentOf(await tool.save(page, "Download SVG"))).toString()).toBe(code);
+    await page.locator(".strip").getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => tool.weight(page)).toBe(before);
+    expect(problems).toEqual([]);
+  });
+
+  test("shows a set and its sprite", async ({ page }) => {
+    await tool.open(page);
+    await tool.drawer(page, "Files");
+    await page.locator(".drawer").getByRole("button", { name: /^Smithy icons/ }).click();
+    await tool.drawer(page, "Files");
+    await expect(page.locator(".family-grid li")).toHaveCount(12);
+    await expect(page.locator(".family-check p")).toContainText("stand out", { timeout: 20_000 });
+    await settle(page, 500);
+    await shoot(page, "phone-set");
+    await tool.drawer(page, "Code");
+    await settle(page, 300);
+    await shoot(page, "phone-sprite");
+    expect(await overflow(page)).toEqual([]);
+  });
+});
+
+test("the workspace on a tablet", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await tool.open(page);
+  await shoot(page, "tablet-tool");
+  await tool.drawer(page, "Steps");
+  await settle(page, 300);
+  await shoot(page, "tablet-steps");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await settle(page, 400);
+  await shoot(page, "tablet-upright");
+  expect(await overflow(page)).toEqual([]);
 });

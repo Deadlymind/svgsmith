@@ -16,12 +16,12 @@ export function Stairs({ steps, before, after }: Taken) {
   const large = steps.filter(({ saved }) => Math.abs(saved) >= before * slight);
   const small = steps.filter(({ saved }) => Math.abs(saved) < before * slight);
   const share = (bytes: number) => `${((bytes / before) * 100).toFixed(2)}%`;
-  let left = before;
-  const bars = large.map(({ id, saved }) => {
-    left -= saved;
-    return { id, name: t(stepName(id)), saved, from: left + saved, to: left };
+  const bars = large.map(({ id, saved }, index) => {
+    const from = large.slice(0, index).reduce((left, step) => left - step.saved, before);
+    return { id, name: t(stepName(id)), saved, from, to: from - saved };
   });
-  if (small.length) bars.push({ id: "small", name: plural(small.length, "{count} smaller step", "{count} smaller steps"), saved: left - after, from: left, to: after });
+  const rest = bars.at(-1)?.to ?? before;
+  if (small.length) bars.push({ id: "small", name: plural(small.length, "{count} smaller step", "{count} smaller steps"), saved: rest - after, from: rest, to: after });
   const idle = PLUGINS.length - steps.filter(({ id }) => PLUGINS.some((plugin) => plugin.id === id)).length;
   return (
     <section className="stairs" aria-labelledby="stairs-title">

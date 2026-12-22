@@ -2,15 +2,16 @@
 import { useEffect, useState } from "react";
 import { compareSvgs, type Diff } from "@/lib/svg/raster";
 
-type Entry = { before: string; after: string; diff: Diff | null };
+type Entry = { before: string; after: string; diff: Promise<Diff | null> };
 const known: Entry[] = [];
-const room = 24;
+/** One entry holds a picture of 960 pixels: more of them would fill the memory of a phone. */
+const room = 10;
 
 /** Null when the browser cannot draw one of the two. The last results are kept, since sliders go back and forth. */
-export async function difference(before: string, after: string): Promise<Diff | null> {
+export function difference(before: string, after: string): Promise<Diff | null> {
   const found = known.find((entry) => entry.after === after && entry.before === before);
   if (found) return found.diff;
-  const diff = await compareSvgs(before, after).catch(() => null);
+  const diff = compareSvgs(before, after).catch(() => null);
   known.unshift({ before, after, diff });
   known.length = Math.min(known.length, room);
   return diff;
@@ -24,7 +25,7 @@ export type Compared = {
 };
 
 export function useDifference(before: string | null, after: string | null, wait = 120): Compared {
-  const [entry, setEntry] = useState<Entry | null>(null);
+  const [entry, setEntry] = useState<{ before: string; after: string; diff: Diff | null } | null>(null);
   useEffect(() => {
     if (before === null || after === null) return;
     let live = true;

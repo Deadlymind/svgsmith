@@ -1,6 +1,7 @@
 "use client";
 import { type CSSProperties, useId } from "react";
 import { plural, t } from "@/i18n";
+import { amount } from "@/lib/format";
 import { useLocale } from "@/use-locale";
 import { NumberField } from "./number-field";
 import "./ruler.css";
@@ -31,10 +32,12 @@ type Props = {
   onValue: (value: number) => void;
   /** For every stop whether pixels of the picture change there. Nothing while that is not known. */
   changed?: readonly (boolean | undefined)[];
+  /** For every stop what the file weighs there. */
+  weights?: readonly (number | undefined)[];
 };
 
 /** How many decimals the coordinates keep. */
-export function Ruler({ value, max, onValue, changed = [] }: Props) {
+export function Ruler({ value, max, onValue, changed = [], weights = [] }: Props) {
   useLocale();
   const id = useId();
   return (
@@ -52,13 +55,14 @@ export function Ruler({ value, max, onValue, changed = [] }: Props) {
           step={1}
           value={value}
           aria-label={t("Decimals")}
-          aria-valuetext={plural(value, "{count} decimal", "{count} decimals") + (changed[value] ? `, ${t("the picture changes")}` : "")}
+          aria-valuetext={[plural(value, "{count} decimal", "{count} decimals"), weights[value] ? plural(weights[value], "{total} byte", "{total} bytes", { total: amount(weights[value]) }) : "", changed[value] ? t("the picture changes") : ""].filter(Boolean).join(", ")}
           onChange={(event) => onValue(Number(event.currentTarget.value))}
         />
         <div className="ruler-stops" aria-hidden="true">
           {Array.from({ length: max + 1 }, (_, stop) => (
             <span key={stop} data-changed={changed[stop] || undefined} data-now={stop === value || undefined}>
-              {stop}
+              <b>{stop}</b>
+              {weights[stop] === undefined ? null : <small>{amount(weights[stop])}</small>}
             </span>
           ))}
         </div>

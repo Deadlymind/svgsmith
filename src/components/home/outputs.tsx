@@ -133,7 +133,7 @@ export function Outputs({ icons }: { icons: SmithyIcon[] }) {
         <li className="out-jsx" data-port>
           <h3 translate="no">{componentFile(options, "react")}</h3>
           <p>React, or the same drawing for Vue, Svelte and Android</p>
-          <pre dir="ltr" translate="no">
+          <pre dir="ltr" translate="no" tabIndex={0} role="region" aria-label={t("Component code")}>
             <code>{component}</code>
           </pre>
           <button type="button" className="button small" onClick={() => copy(component, t("Component copied"))}>

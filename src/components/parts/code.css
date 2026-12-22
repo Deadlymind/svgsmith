@@ -1,0 +1,24 @@
+/* Colours in code. Hot are the digits that the next blow strikes off, teal is the chosen part. */
+:is(.hero-code, .output) i {
+  color: var(--hot-text);
+  font-style: normal;
+  font-weight: 700;
+}
+:is(.hero-code, .output, .editor) mark {
+  background: color-mix(in srgb, var(--guide) 24%, transparent);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.tok-tag,
+.tok-keyword {
+  color: var(--guide-text);
+  font-weight: 600;
+}
+.tok-attr,
+.tok-punct,
+.tok-comment,
+.tok-cdata,
+.tok-meta {
+  color: var(--soft);
+}

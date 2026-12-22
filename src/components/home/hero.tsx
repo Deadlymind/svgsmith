@@ -18,8 +18,7 @@ import { useLocale } from "@/use-locale";
 import type { Rhinoceros } from "./data";
 import { Stage } from "./stage";
 import { useToolDoor } from "./use-tool-door";
-
-const START = 2;
+import "@/components/parts/code.css";
 
 /** What the optimiser makes of an edited drawing. The untouched one comes with the page, for every number of decimals. */
 function useCut(source: string, precision: number, { source: original, cuts }: Rhinoceros) {
@@ -49,11 +48,11 @@ function useCut(source: string, precision: number, { source: original, cuts }: R
 }
 
 /** Which stops of the ruler change pixels, found out one after the other once the page is quiet. */
-function useStops({ source, cuts }: Rhinoceros): (Diff | null | undefined)[] {
+function useStops({ source, cuts }: Rhinoceros, start: number): (Diff | null | undefined)[] {
   const [stops, setStops] = useState<(Diff | null | undefined)[]>([]);
   useEffect(() => {
     let live = true;
-    const order = [START, ...cuts.keys()].filter((stop, index, all) => all.indexOf(stop) === index);
+    const order = [start, ...cuts.keys()].filter((stop, index, all) => all.indexOf(stop) === index);
     const next = async () => {
       const stop = order.shift();
       if (stop === undefined || !live) return;
@@ -67,9 +66,18 @@ function useStops({ source, cuts }: Rhinoceros): (Diff | null | undefined)[] {
       live = false;
       clearTimeout(timer);
     };
-  }, [source, cuts]);
+  }, [source, cuts, start]);
   return stops;
 }
+
+/** "120 points" with the number large above the word, in whatever order a language puts them. */
+const Figure = ({ text, value }: { text: string; value: string }) => (
+  <span>
+    <Spotted text={text} value={value}>
+      <b>{value}</b>
+    </Spotted>
+  </span>
+);
 
 /** The real output beside the drawing. The element that is being changed is set off and kept in view. */
 function Output({ html, following }: { html: string; following: boolean }) {
@@ -92,11 +100,11 @@ function Output({ html, following }: { html: string; following: boolean }) {
   );
 }
 
-export function Hero({ sample }: { sample: Rhinoceros }) {
+export function Hero({ sample, start }: { sample: Rhinoceros; start: number }) {
   useLocale();
   const { pick, field, open } = useToolDoor();
   const work = useHistory(sample.source);
-  const [precision, setPrecision] = useState(START);
+  const [precision, setPrecision] = useState(start);
   const [showPoints, setShowPoints] = useState(true);
   const [showChanged, setShowChanged] = useState(true);
   const { output, precision: shownPrecision, warmUp } = useCut(work.value, precision, sample);
@@ -104,7 +112,7 @@ export function Hero({ sample }: { sample: Rhinoceros }) {
   const points = usePoints({ source: work.value, output, digits: 2, change });
 
   const untouched = work.value === sample.source;
-  const stops = useStops(sample);
+  const stops = useStops(sample, start);
   const edited = useDifference(untouched ? null : work.value, untouched ? null : output, 160);
   const diff = untouched ? stops[precision] : (edited.diff ?? edited.last);
 
@@ -145,30 +153,32 @@ export function Hero({ sample }: { sample: Rhinoceros }) {
         <div className="hero-readout">
           <label className="switch">
             <input type="checkbox" role="switch" checked={showPoints} onChange={(event) => setShowPoints(event.currentTarget.checked)} />
-            <span>{plural(points.count.points, "{total} point", "{total} points", { total: amount(points.count.points) })}</span>
+            <Figure text={plural(points.count.points, "{total} point", "{total} points", { total: amount(points.count.points) })} value={amount(points.count.points)} />
           </label>
           <label className="switch hero-changed">
             <input type="checkbox" role="switch" checked={showChanged} onChange={(event) => setShowChanged(event.currentTarget.checked)} />
-            <span>{diff ? plural(diff.changed, "{total} changed pixel", "{total} changed pixels", { total: amount(diff.changed) }) : t("Changed pixels")}</span>
+            {diff ? <Figure text={plural(diff.changed, "{total} changed pixel", "{total} changed pixels", { total: amount(diff.changed) })} value={amount(diff.changed)} /> : <span>{t("Changed pixels")}</span>}
           </label>
+        </div>
+      </div>
+      <div className="hero-file">
+        <div className="hero-weight">
+          <p>
+            <Spotted text={plural(bytes, "{total} byte", "{total} bytes", { total: weight })} value={weight}>
+              <strong style={weightStyle(bytes, light, heavy)}>{weight}</strong>
+            </Spotted>
+          </p>
           {untouched && !work.canUndo ? null : (
             <span className="hero-back">
-              <button type="button" className="icon-button" aria-label={t("Undo")} disabled={!work.canUndo} onClick={work.undo}>
+              <button type="button" className="icon-button" aria-label={t("Undo")} title={t("Undo")} disabled={!work.canUndo} onClick={work.undo}>
                 <Undo2 size={20} aria-hidden="true" />
               </button>
-              <button type="button" className="icon-button" aria-label={t("Reset to original")} disabled={untouched} onClick={() => work.set(sample.source)}>
+              <button type="button" className="icon-button" aria-label={t("Reset to original")} title={t("Reset to original")} disabled={untouched} onClick={() => work.set(sample.source)}>
                 <RotateCcw size={19} aria-hidden="true" />
               </button>
             </span>
           )}
         </div>
-      </div>
-      <div className="hero-file">
-        <p className="hero-weight">
-          <Spotted text={plural(bytes, "{total} byte", "{total} bytes", { total: weight })} value={weight}>
-            <strong style={weightStyle(bytes, light, heavy)}>{weight}</strong>
-          </Spotted>
-        </p>
         <p className="hero-was">{t("{change} against the {bytes} bytes of the export", { change: changeText(sample.weight, bytes), bytes: amount(sample.weight) })}</p>
         <Output html={html} following={to > 0} />
       </div>

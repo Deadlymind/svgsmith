@@ -94,3 +94,23 @@ describe("boundsOf", () => {
     expect(box && box.x > 0 && box.y > 0 && box.x + box.width < 48 && box.y + box.height < 29).toBe(true);
   });
 });
+
+describe("the part of the plane a picture shows", () => {
+  const frame = (root: string) => {
+    const { area, size } = read("", root);
+    return [area.x, area.y, area.width, area.height, size.width, size.height].map((value) => Number(value.toFixed(3)));
+  };
+
+  it("is the viewBox as long as the proportions agree", () => {
+    expect(frame('viewBox="2 3 24 12"')).toEqual([2, 3, 24, 12, 24, 12]);
+    expect(frame('viewBox="0 0 24 12" width="240"')).toEqual([0, 0, 24, 12, 240, 120]);
+    expect(frame('width="40" height="20"')).toEqual([0, 0, 40, 20, 40, 20]);
+  });
+
+  it("grows around the viewBox when width and height are wider than it", () => {
+    expect(frame('viewBox="0 0 10 10" width="40" height="20"')).toEqual([-5, 0, 20, 10, 40, 20]);
+    expect(frame('viewBox="0 0 10 10" width="40" height="20" preserveAspectRatio="xMinYMid"')).toEqual([0, 0, 20, 10, 40, 20]);
+    expect(frame('viewBox="0 0 10 10" width="40" height="20" preserveAspectRatio="xMidYMid slice"')).toEqual([0, 2.5, 10, 5, 40, 20]);
+    expect(frame('viewBox="0 0 10 10" width="40" height="20" preserveAspectRatio="none"')).toEqual([0, 0, 10, 10, 40, 20]);
+  });
+});

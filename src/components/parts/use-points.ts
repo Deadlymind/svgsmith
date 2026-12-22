@@ -15,6 +15,8 @@ type Options = {
   change: (source: string, how: How) => void;
   /** Shows and finds only the points of this shape of the source. */
   only?: number | null;
+  /** With more points than this none are shown until a shape is chosen. */
+  most?: number;
 };
 
 export type Points = {
@@ -27,27 +29,35 @@ export type Points = {
   seen: Grip | null;
   moving: boolean;
   count: { points: number; handles: number };
+  /** There are more points than can be shown at once. */
+  crowded: boolean;
   find: (x: number, y: number, reach: number) => Grip | null;
   hold: (grip: Grip | null) => void;
   begin: (grip: Grip, x: number, y: number) => void;
-  drag: (x: number, y: number, how?: { free?: boolean; straight?: boolean }) => void;
+  drag: (x: number, y: number, how?: { free?: boolean; straight?: boolean; digits?: number }) => void;
   end: () => void;
   nudge: (x: number, y: number) => void;
+  /** Puts the held point exactly there. */
+  place: (x: number, y: number) => void;
   remove: () => void;
   add: () => void;
   step: (by: number) => void;
 };
 
-export function usePoints({ source, output, digits, change, only = null }: Options): Points {
+const none: Mark[] = [];
+
+export function usePoints({ source, output, digits, change, only = null, most = Number.POSITIVE_INFINITY }: Options): Points {
   const drawing = useMemo(() => readDrawing(source), [source]);
   const shown = useMemo(() => (output === source ? drawing : readDrawing(output)), [drawing, output, source]);
   // The topmost shapes come first, so that of two points in the same place the visible one is taken.
   const own = useMemo(() => (drawing ? gripsOf(drawing, only ?? undefined) : []), [drawing, only]);
-  const grips = useMemo(() => (shown ? (only === null ? gripsOf(shown) : own) : []), [shown, only, own]);
-  const marks = useMemo(() => {
+  const all = useMemo(() => {
     if (only !== null) return drawing ? marksOf(drawing, only) : [];
     return shown ? marksOf(shown) : [];
   }, [drawing, shown, only]);
+  const crowded = only === null && all.length > most;
+  const marks = crowded ? none : all;
+  const grips = useMemo(() => (shown && !crowded ? (only === null ? gripsOf(shown) : own) : []), [shown, only, own, crowded]);
   const [chosen, setChosen] = useState<Grip | null>(null);
   const [moving, setMoving] = useState(false);
   const run = useRef<{ drawing: Drawing; grip: Grip; dx: number; dy: number; moved: boolean } | null>(null);
@@ -64,7 +74,8 @@ export function usePoints({ source, output, digits, change, only = null }: Optio
     held,
     seen,
     moving,
-    count: useMemo(() => ({ points: marks.length, handles: marks.reduce((sum, mark) => sum + mark.handles.length, 0) }), [marks]),
+    crowded,
+    count: useMemo(() => ({ points: all.length, handles: all.reduce((sum, mark) => sum + mark.handles.length, 0) }), [all]),
     find: (x, y, reach) => (seen && Math.hypot(seen.x - x, seen.y - y) < reach ? seen : nearestGrip([...grips].reverse(), x, y, reach)),
     hold: (grip) => setChosen(grip && (only === null ? nearestOf(own, grip, far) : grip)),
     begin: (grip, x, y) => {
@@ -74,7 +85,7 @@ export function usePoints({ source, output, digits, change, only = null }: Optio
       setMoving(true);
       run.current = { drawing, grip: mine, dx: mine.x - x, dy: mine.y - y, moved: false };
     },
-    drag: (x, y, { free = false, straight = false } = {}) => {
+    drag: (x, y, { free = false, straight = false, digits: worth = digits } = {}) => {
       const now = run.current;
       if (!now) return;
       let [px, py] = [x + now.dx, y + now.dy];
@@ -82,7 +93,7 @@ export function usePoints({ source, output, digits, change, only = null }: Optio
         if (Math.abs(px - now.grip.x) > Math.abs(py - now.grip.y)) py = now.grip.y;
         else px = now.grip.x;
       }
-      change(moveGrip(now.drawing, now.grip, px, py, digits, free), now.moved ? "on" : "new");
+      change(moveGrip(now.drawing, now.grip, px, py, worth, free), now.moved ? "on" : "new");
       now.moved = true;
     },
     end: () => {
@@ -90,7 +101,10 @@ export function usePoints({ source, output, digits, change, only = null }: Optio
       setMoving(false);
     },
     nudge: (x, y) => {
-      if (drawing && held) change(moveGrip(drawing, held, held.x + x, held.y + y, digits), "nudge");
+      if (drawing && held) change(moveGrip(drawing, held, held.x + x, held.y + y, Math.max(digits, 4)), "nudge");
+    },
+    place: (x, y) => {
+      if (drawing && held) change(moveGrip(drawing, held, x, y, 4), "nudge");
     },
     remove: () => {
       if (!drawing || !held) return;

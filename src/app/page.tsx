@@ -26,7 +26,7 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <Hero sample={rhinoceros()} />
+      <Hero sample={rhinoceros()} start={START} />
       <Stairs {...whatEachStepTook()} />
       <IconSet set={set} />
       <Outputs icons={inked(set.after)} />

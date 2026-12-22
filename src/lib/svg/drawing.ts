@@ -27,8 +27,12 @@ export type DrawnShape = {
 
 export type Drawing = {
   markup: Markup;
-  /** The area the file shows. */
+  /** The viewBox, or the area that width and height describe without one. */
   box: ViewBox;
+  /** What a picture of the file shows. That is more than the viewBox when width and height have other proportions. */
+  area: ViewBox;
+  /** Its size in pixels when nothing else sizes it. */
+  size: { width: number; height: number };
   shapes: DrawnShape[];
   /** Elements that draw something this app cannot take apart: text, pictures, repeated symbols, odd transformations. */
   skipped: number;
@@ -117,13 +121,32 @@ function viewport(tag: Tag, box: ViewBox): Matrix | null {
   return [scale, 0, 0, scale, x + free("x", width - own.width * scale) - own.x * scale, y + free("Y", height - own.height * scale) - own.y * scale];
 }
 
+/** The part of the plane that ends up in the picture, and how large the picture is. */
+function frameOf(root: Tag): Pick<Drawing, "box" | "area" | "size"> {
+  const [w, h] = [parseLength(attribute(root, "width")), parseLength(attribute(root, "height"))];
+  const own = parseViewBox(attribute(root, "viewBox"));
+  if (!own) {
+    const size = { width: w ?? 300, height: h ?? 150 };
+    const box = { x: 0, y: 0, ...size };
+    return { box, area: box, size };
+  }
+  const ratio = own.width / own.height;
+  const size = { width: w ?? (h ? h * ratio : own.width), height: h ?? (w ? w / ratio : own.height) };
+  const how = attribute(root, "preserveAspectRatio") ?? "";
+  if (how.includes("none") || Math.abs(size.width / size.height / ratio - 1) < 1e-4) return { box: own, area: own, size };
+  const [sx, sy] = [size.width / own.width, size.height / own.height];
+  const scale = how.includes("slice") ? Math.max(sx, sy) : Math.min(sx, sy);
+  const [width, height] = [size.width / scale, size.height / scale];
+  const before = (letter: "x" | "Y", room: number) => (how.includes(`${letter}Min`) ? 0 : how.includes(`${letter}Max`) ? room : room / 2);
+  return { box: own, area: { x: own.x - before("x", width - own.width), y: own.y - before("Y", height - own.height), width, height }, size };
+}
+
 /** Null when the text cannot be read at all. */
 export function readDrawing(source: string): Drawing | null {
   const markup = readMarkup(source);
   if (!markup || localName(markup.root) !== "svg") return null;
-  const [w, h] = [parseLength(attribute(markup.root, "width")), parseLength(attribute(markup.root, "height"))];
-  const box = parseViewBox(attribute(markup.root, "viewBox")) ?? { x: 0, y: 0, width: w ?? 300, height: h ?? 150 };
-  const drawing: Drawing = { markup, box, shapes: [], skipped: 0, effects: false };
+  const { box, area, size } = frameOf(markup.root);
+  const drawing: Drawing = { markup, box, area, size, shapes: [], skipped: 0, effects: false };
   const visit = (tag: Tag, outer: Matrix) => {
     const name = localName(tag);
     if (ASIDE.has(name) || property(tag, "display") === "none") return;
