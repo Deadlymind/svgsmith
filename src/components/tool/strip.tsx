@@ -5,7 +5,7 @@ import { SendMenu } from "@/kit";
 import { Spotted, weightStyle } from "@/components/parts/figure";
 import { TextField } from "@/components/parts/text-field";
 import { amount, changeText } from "@/lib/format";
-import { nameOf, type Actions, type Ready } from "./actions";
+import { nameOf, type Actions } from "./actions";
 import { Menu } from "./menu";
 import type { Results } from "./use-results";
 import type { Desk } from "./use-work";
@@ -31,10 +31,10 @@ function Scales({ weight: { before, after }, busy }: { weight: Weight; busy: boo
   );
 }
 
-type Props = { desk: Desk; results: Results; weight: Weight | null; ready: Ready[]; actions: Actions; onOpen: () => void };
+type Props = { desk: Desk; results: Results; weight: Weight | null; empty: boolean; actions: Actions; onOpen: () => void };
 
 /** Always the same row: the file on the left, what it weighs and the ways out on the right. */
-export function Strip({ desk, results, weight, ready, actions, onOpen }: Props) {
+export function Strip({ desk, results, weight, empty, actions, onOpen }: Props) {
   const { work, item, history } = desk;
   const { items } = work;
   const set = !item && items.length > 1;
@@ -101,11 +101,11 @@ export function Strip({ desk, results, weight, ready, actions, onOpen }: Props) 
           <div className="strip-doors">
             <SendMenu
               like={{ name: item ? nameOf(item) : "sprite.svg", type: "image/svg+xml" }}
-              make={() => ready.map(({ item: one, result }) => new File([result.output], nameOf(one), { type: "image/svg+xml" }))}
+              make={async () => (await actions.finished()).map(({ item: one, result }) => new File([result.output], nameOf(one), { type: "image/svg+xml" }))}
               className="icon-button"
               iconSize={19}
               iconOnly
-              disabled={!ready.length}
+              disabled={empty}
             />
             {set ? null : (
               <button type="button" className="button small strip-copy" aria-label={t("Copy SVG")} title={t("Copy SVG")} onClick={() => void actions.copySvg()}>

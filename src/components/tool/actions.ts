@@ -15,8 +15,8 @@ export const nameOf = (item: Item): string => `${baseName(item.name)}.min.svg`;
 export const isResult = (outcome: Outcome | null | undefined): outcome is Result => outcome?.status === "ok";
 
 export type Actions = {
-  /** The finished file, once it is finished. Null, with a message, when its markup has a mistake. */
-  ready: (item: Item) => Promise<Result | null>;
+  /** What is on the bench, once all of it is finished. Files whose markup has a mistake are missing, and a message says so. */
+  finished: () => Promise<Ready[]>;
   copySvg: () => Promise<void>;
   /** Saves the file on the bench, or all of them as a ZIP while the whole set is on it. */
   saveSvg: () => Promise<void>;
@@ -32,9 +32,12 @@ export function actionsOf(desk: Desk, results: Results, onError: () => void): Ac
     toast.error(t("Fix the markup in the code view first. Exports are made from the optimised result."), { id: "broken", action: { label: t("Show the code"), onClick: onError } });
     return null;
   };
-  const saveAll = async () => {
+  const allOf = async () => {
     const entries = await Promise.all(items.map(async (item) => ({ item, outcome: await outcomeOf(item) })));
-    const good = entries.flatMap(({ item, outcome }): Ready[] => (isResult(outcome) ? [{ item, result: outcome }] : []));
+    return { entries, good: entries.flatMap(({ item, outcome }): Ready[] => (isResult(outcome) ? [{ item, result: outcome }] : [])) };
+  };
+  const saveAll = async () => {
+    const { entries, good } = await allOf();
     if (!good.length) {
       toast.error(t("There is nothing to download yet."));
       return;
@@ -55,7 +58,16 @@ export function actionsOf(desk: Desk, results: Results, onError: () => void): Ac
     }
   };
   return {
-    ready,
+    finished: async () => {
+      if (desk.item) {
+        const result = await ready(desk.item);
+        return result ? [{ item: desk.item, result }] : [];
+      }
+      const { good } = await allOf();
+      const missing = items.length - good.length;
+      if (missing) toast.error(plural(missing, "{count} file could not be optimised", "{count} files could not be optimised"));
+      return good;
+    },
     copySvg: async () => {
       const result = desk.item && (await ready(desk.item));
       if (result) await copy(result.output, t("Optimised SVG copied"));

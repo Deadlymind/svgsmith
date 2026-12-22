@@ -1,5 +1,5 @@
 "use client";
-import { Download, FileArchive, Link2, Link2Off } from "lucide-react";
+import { Download, FileArchive, Link2, Link2Off, type LucideIcon } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { plural, t } from "@/i18n";
 import { save, toast } from "@/kit";
@@ -14,7 +14,9 @@ import { baseName, buildZip, uniqueNames } from "@/lib/svg/files";
 import { canvasToBlob, MAX_CANVAS_SIDE, rasterize, svgDataUri } from "@/lib/svg/raster";
 import { useLocale } from "@/use-locale";
 import type { Ready } from "./actions";
+import { Broken } from "./broken";
 import { CodeBlock } from "./code-block";
+import { useKept } from "./use-kept";
 
 export type Kind = "image" | "favicons" | "component" | "android" | "uri";
 export const KINDS: { id: Kind; label: string }[] = [
@@ -63,29 +65,54 @@ const FORMATS = [
 ] as const;
 const SCALES = [1, 2, 3, 4, 6, 8];
 
-/** The way out stays in sight, however long the choices above it are. */
-const Out = ({ children }: { children: ReactNode }) => <div className="export-out">{children}</div>;
+type OutProps = {
+  icon: LucideIcon;
+  waiting: boolean;
+  busy?: boolean;
+  /** Why it cannot be done as chosen. */
+  wrong?: string | null;
+  onGo: () => void;
+  children: ReactNode;
+};
 
-function ImageExport({ files }: { files: Ready[] }) {
-  const [format, setFormat] = useState<(typeof FORMATS)[number]>(FORMATS[0]);
-  const [scale, setScale] = useState<number | null>(2);
-  const [side, setSide] = useState({ width: 512, height: 512 });
-  const [locked, setLocked] = useState(true);
-  const [paint, setPaint] = useState<Paint>({ clear: true, colour: "#ffffff" });
-  const [quality, setQuality] = useState(90);
+/** The way out stays in sight, however long the choices above it are. It opens once every file is finished. */
+const Out = ({ icon: Icon, waiting, busy = false, wrong = null, onGo, children }: OutProps) => (
+  <div className="export-out">
+    {wrong ? <p className="note bad">{wrong}</p> : null}
+    <button type="button" data-once className="button wide" disabled={busy || waiting || wrong !== null} aria-busy={busy || waiting} title={waiting ? t("Optimising…") : undefined} onClick={onGo}>
+      <Icon size={18} aria-hidden="true" />
+      {children}
+    </button>
+  </div>
+);
+
+type Drawing = Pick<Props, "files" | "waiting">;
+/** Pixels as they were typed. A side that was not typed follows from the proportions of the drawing. */
+type Typed = { width?: number; height?: number };
+
+function ImageExport({ files, waiting }: Drawing) {
+  const [format, setFormat] = useKept<(typeof FORMATS)[number]>("image-format", FORMATS[0]);
+  const [scale, setScale] = useKept<number | null>("image-scale", 2);
+  const [typed, setTyped] = useKept<Typed>("image-typed", {});
+  const [locked, setLocked] = useKept("image-locked", true);
+  const [paint, setPaint] = useKept<Paint>("image-paint", { clear: true, colour: "#ffffff" });
+  const [quality, setQuality] = useKept("image-quality", 90);
   const [busy, setBusy] = useState(false);
   const id = useId();
-  const one = files.length === 1 ? files[0].result.dimensions : null;
-  const sizeOf = ({ result: { dimensions } }: Ready) =>
-    scale === null && one ? side : { width: Math.max(1, Math.round(dimensions.width * (scale ?? 1))), height: Math.max(1, Math.round(dimensions.height * (scale ?? 1))) };
+  const one = files.length === 1;
+  // Pixels are typed for one drawing. A set of them has no common size.
+  const factor = scale ?? (one ? null : 1);
+  const sizeOf = ({ result: { dimensions } }: Ready) => {
+    const own = factor === null ? typed : {};
+    const by = factor ?? (own.width ? own.width / dimensions.width : own.height ? own.height / dimensions.height : 1);
+    const side = (value: number) => Math.max(1, Math.round(value * by));
+    return { width: own.width ?? side(dimensions.width), height: own.height ?? side(dimensions.height) };
+  };
   const size = sizeOf(files[0]);
   const tooLarge = files.some((file) => Math.max(sizeOf(file).width, sizeOf(file).height) > MAX_CANVAS_SIDE);
   const set = (which: "width" | "height", value: number) => {
-    if (!one) return;
-    const other = which === "width" ? "height" : "width";
-    const ratio = one[other] / one[which];
+    setTyped(locked ? { [which]: value } : { ...size, [which]: value });
     setScale(null);
-    setSide({ ...size, [which]: value, ...(locked ? { [other]: Math.max(1, Math.round(value * ratio)) } : null) });
   };
   const make = async () => {
     setBusy(true);
@@ -97,7 +124,7 @@ function ImageExport({ files }: { files: Ready[] }) {
         const canvas = await rasterize(file.result.output, { ...sizeOf(file), background, fit: "contain" });
         pictures.push(await canvasToBlob(canvas, format.type, format.id === "png" ? undefined : quality / 100));
       }
-      const suffix = scale === null ? `-${size.width}x${size.height}` : scale === 1 ? "" : `@${scale}x`;
+      const suffix = factor === null ? `-${size.width}x${size.height}` : factor === 1 ? "" : `@${factor}x`;
       const names = uniqueNames(files.map(({ item }) => `${baseName(item.name)}${suffix}.${format.ending}`));
       if (pictures.length === 1) save(pictures[0], names[0]);
       else save(await buildZip(await Promise.all(pictures.map(async (picture, index) => ({ name: names[index], data: new Uint8Array(await picture.arrayBuffer()), store: true })))), `svgsmith-${format.id}.zip`);
@@ -123,10 +150,10 @@ function ImageExport({ files }: { files: Ready[] }) {
       <fieldset className="field">
         <legend>Scale</legend>
         <div className="choice">
-          {SCALES.map((factor) => (
-            <label key={factor}>
-              <input type="radio" name={`${id}-scale`} checked={scale === factor} onChange={() => setScale(factor)} />
-              <span translate="no">{`${factor}×`}</span>
+          {SCALES.map((times) => (
+            <label key={times}>
+              <input type="radio" name={`${id}-scale`} checked={factor === times} onChange={() => setScale(times)} />
+              <span translate="no">{`${times}×`}</span>
             </label>
           ))}
         </div>
@@ -157,21 +184,17 @@ function ImageExport({ files }: { files: Ready[] }) {
         </div>
       )}
       {files.some(({ result }) => result.moving) ? <p className="note">Pictures show the drawing at rest, without its animation.</p> : null}
-      <Out>
-        {tooLarge ? <p className="note bad">{t("Browsers cannot draw more than {limit} pixels per side.", { limit: amount(MAX_CANVAS_SIDE) })}</p> : null}
-        <button type="button" data-once className="button wide" disabled={busy || tooLarge} aria-busy={busy} onClick={() => void make()}>
-          <Download size={18} aria-hidden="true" />
-          {files.length > 1 ? plural(files.length, "Download {count} image", "Download {count} images") : t(`Download ${format.label}`)}
-          {files.length > 1 ? null : <span dir="ltr">{`${amount(size.width)} × ${amount(size.height)}`}</span>}
-        </button>
+      <Out icon={Download} waiting={waiting} busy={busy} wrong={tooLarge ? t("Browsers cannot draw more than {limit} pixels per side.", { limit: amount(MAX_CANVAS_SIDE) }) : null} onGo={() => void make()}>
+        {one ? t(`Download ${format.label}`) : plural(files.length, "Download {count} image", "Download {count} images")}
+        {one ? <span dir="ltr">{`${amount(size.width)} × ${amount(size.height)}`}</span> : null}
       </Out>
     </>
   );
 }
 
-function FaviconExport({ files: [{ item, result }] }: { files: Ready[] }) {
-  const [chosen, setChosen] = useState<FaviconSize[]>([16, 32, 48, 180, 192, 512]);
-  const [paint, setPaint] = useState<Paint>({ clear: true, colour: "#ffffff" });
+function FaviconExport({ files: [{ item, result }], waiting }: Drawing) {
+  const [chosen, setChosen] = useKept<FaviconSize[]>("favicon-sizes", [16, 32, 48, 180, 192, 512]);
+  const [paint, setPaint] = useKept<Paint>("favicon-paint", { clear: true, colour: "#ffffff" });
   const [busy, setBusy] = useState(false);
   const { width, height } = result.dimensions;
   const make = async () => {
@@ -209,12 +232,8 @@ function FaviconExport({ files: [{ item, result }] }: { files: Ready[] }) {
       <p className="note">
         {Math.abs(width / height - 1) > 0.01 ? t("The drawing is not square: it is centred with empty space around it.") : null} {paint.clear && chosen.includes(180) ? t("The iPhone icon gets a white background, because iPhones paint see-through icons black.") : null}
       </p>
-      <Out>
-        {chosen.length ? null : <p className="note bad">Choose at least one size.</p>}
-        <button type="button" data-once className="button wide" disabled={busy || !chosen.length} aria-busy={busy} onClick={() => void make()}>
-          <FileArchive size={18} aria-hidden="true" />
-          Download favicon set
-        </button>
+      <Out icon={FileArchive} waiting={waiting} busy={busy} wrong={chosen.length ? null : t("Choose at least one size.")} onGo={() => void make()}>
+        {t("Download favicon set")}
       </Out>
     </>
   );
@@ -226,12 +245,12 @@ const FRAMEWORKS: { id: Framework; label: string }[] = [
   { id: "svelte", label: "Svelte" },
 ];
 
-function ComponentExport({ files }: { files: Ready[] }) {
-  const [framework, setFramework] = useState<Framework>("react");
-  const [own, setOwn] = useState<string | null>(null);
-  const [options, setOptions] = useState<Omit<ComponentOptions, "name">>({ typescript: true, spreadProps: true, currentColor: false, emSize: false });
-  const id = useId();
+function ComponentExport({ files, waiting }: Drawing) {
   const [{ item, result }] = files;
+  const [framework, setFramework] = useKept<Framework>("component-framework", "react");
+  const [own, setOwn] = useKept<string | null>(`component-name-${item.id}`, null);
+  const [options, setOptions] = useKept<Omit<ComponentOptions, "name">>("component-options", { typescript: true, spreadProps: true, currentColor: false, emSize: false });
+  const id = useId();
   const name = files.length === 1 ? (own ?? componentName(item.name)) : componentName(item.name);
   const valid = /^[A-Z][A-Za-z0-9]*$/.test(name);
   const { code, wrong } = useMemo(() => {
@@ -289,13 +308,10 @@ function ComponentExport({ files }: { files: Ready[] }) {
       {wrong ? (
         <p className="note bad">{t(wrong)}</p>
       ) : files.length === 1 ? (
-        <CodeBlock code={code} look="code" label={t("Component code")} copied={t("Component copied")} file={{ name: componentFile({ ...options, name }, framework), type: "text/plain" }} />
+        <CodeBlock waiting={waiting} code={code} look="code" label={t("Component code")} copied={t("Component copied")} file={{ name: componentFile({ ...options, name }, framework), type: "text/plain" }} />
       ) : (
-        <Out>
-          <button type="button" data-once className="button wide" onClick={() => void all()}>
-            <FileArchive size={18} aria-hidden="true" />
-            {plural(files.length, "Download {count} component", "Download {count} components")}
-          </button>
+        <Out icon={FileArchive} waiting={waiting} onGo={() => void all()}>
+          {plural(files.length, "Download {count} component", "Download {count} components")}
         </Out>
       )}
     </>
@@ -313,7 +329,7 @@ const LOSSES: Record<Loss, string> = {
   nothing: "There is nothing in this file that Android can draw.",
 };
 
-function AndroidExport({ files }: { files: Ready[] }) {
+function AndroidExport({ files, waiting }: Drawing) {
   const all = useMemo(() => files.map(({ item, result }) => ({ name: `${drawableName(item.name)}.xml`, ...toVectorDrawable(result.output) })), [files]);
   const lost = [...new Set(all.flatMap((one) => one.lost))];
   const zip = async () => {
@@ -329,21 +345,18 @@ function AndroidExport({ files }: { files: Ready[] }) {
         </p>
       ))}
       {files.length === 1 ? (
-        <CodeBlock code={all[0].xml} label={t("VectorDrawable code")} copied={t("VectorDrawable copied")} file={{ name: all[0].name, type: "text/xml" }} />
+        <CodeBlock waiting={waiting} code={all[0].xml} label={t("VectorDrawable code")} copied={t("VectorDrawable copied")} file={{ name: all[0].name, type: "text/xml" }} />
       ) : (
-        <Out>
-          <button type="button" data-once className="button wide" onClick={() => void zip().catch((error: unknown) => complain(error, "The ZIP could not be created."))}>
-            <FileArchive size={18} aria-hidden="true" />
-            {plural(files.length, "Download {count} drawable", "Download {count} drawables")}
-          </button>
+        <Out icon={FileArchive} waiting={waiting} onGo={() => void zip().catch((error: unknown) => complain(error, "The ZIP could not be created."))}>
+          {plural(files.length, "Download {count} drawable", "Download {count} drawables")}
         </Out>
       )}
     </>
   );
 }
 
-function UriExport({ files: [{ result }] }: { files: Ready[] }) {
-  const [encoding, setEncoding] = useState<DataUriEncoding>("url");
+function UriExport({ files: [{ result }], waiting }: Drawing) {
+  const [encoding, setEncoding] = useKept<DataUriEncoding>("uri-encoding", "url");
   const id = useId();
   const { output, dimensions } = result;
   return (
@@ -362,16 +375,26 @@ function UriExport({ files: [{ result }] }: { files: Ready[] }) {
         </div>
         <p className="note">URL-encoded is shorter, and stays readable in your style sheet.</p>
       </fieldset>
-      <CodeBlock title="CSS background" code={cssBackground(output, encoding)} look="plain" wrap small label={t("CSS background")} copied={t("CSS copied")} />
-      <CodeBlock title="<img> tag" code={imgTag(output, encoding, dimensions.width, dimensions.height)} look="plain" wrap small label={t("<img> tag")} copied={t("<img> tag copied")} />
-      <CodeBlock title="Data URI on its own" code={dataUri(output, encoding)} look="plain" wrap small label={t("Data URI on its own")} copied={t("Data URI copied")} />
+      <CodeBlock waiting={waiting} title="CSS background" code={cssBackground(output, encoding)} look="plain" wrap small label={t("CSS background")} copied={t("CSS copied")} />
+      <CodeBlock waiting={waiting} title="<img> tag" code={imgTag(output, encoding, dimensions.width, dimensions.height)} look="plain" wrap small label={t("<img> tag")} copied={t("<img> tag copied")} />
+      <CodeBlock waiting={waiting} title="Data URI on its own" code={dataUri(output, encoding)} look="plain" wrap small label={t("Data URI on its own")} copied={t("Data URI copied")} />
     </>
   );
 }
 
-type Props = { files: Ready[]; kind: Kind; onKind: (kind: Kind) => void; set: boolean; reason: string };
+type Props = {
+  files: Ready[];
+  /** Some of the results are still those of a moment ago. */
+  waiting: boolean;
+  /** Names of files that cannot take part. */
+  broken: readonly string[];
+  kind: Kind;
+  onKind: (kind: Kind) => void;
+  set: boolean;
+  reason: string;
+};
 
-export function ExportPanel({ files, kind, onKind, set, reason }: Props) {
+export function ExportPanel({ files, waiting, broken, kind, onKind, set, reason }: Props) {
   useLocale();
   // A favicon and a data URI belong to one drawing.
   const kinds = set ? KINDS.filter(({ id }) => id !== "favicons" && id !== "uri") : KINDS;
@@ -392,11 +415,12 @@ export function ExportPanel({ files, kind, onKind, set, reason }: Props) {
       </fieldset>
       {files.length ? (
         <div className="export">
-          {now === "image" ? <ImageExport files={files} /> : null}
-          {now === "favicons" ? <FaviconExport files={files} /> : null}
-          {now === "component" ? <ComponentExport key={files[0].item.id} files={files} /> : null}
-          {now === "android" ? <AndroidExport files={files} /> : null}
-          {now === "uri" ? <UriExport files={files} /> : null}
+          <Broken names={broken} />
+          {now === "image" ? <ImageExport files={files} waiting={waiting} /> : null}
+          {now === "favicons" ? <FaviconExport files={files} waiting={waiting} /> : null}
+          {now === "component" ? <ComponentExport key={files[0].item.id} files={files} waiting={waiting} /> : null}
+          {now === "android" ? <AndroidExport files={files} waiting={waiting} /> : null}
+          {now === "uri" ? <UriExport files={files} waiting={waiting} /> : null}
         </div>
       ) : (
         <p className="note">{reason}</p>

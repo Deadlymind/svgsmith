@@ -49,9 +49,11 @@ type Props = {
   /** The weight of the result, to compare switched-off steps with. */
   weight: number;
   sources: readonly string[];
+  /** The weight still belongs to the settings of a moment ago. */
+  waiting: boolean;
 };
 
-export function StepsPanel({ desk, steps, left, of, weight, sources }: Props) {
+export function StepsPanel({ desk, steps, left, of, weight, sources, waiting }: Props) {
   const { settings } = desk.work;
   const [memory, setMemory] = useState<Memory>(() => remember({ of: "", order: [], saved: {} }, of, steps));
   const next = remember(memory, of, steps);
@@ -153,7 +155,7 @@ export function StepsPanel({ desk, steps, left, of, weight, sources }: Props) {
         </div>
         <p className="note">{preset ? t(PRESETS.find(({ id }) => id === preset)?.hint ?? "") : t("Custom: you have changed individual options.")}</p>
       </fieldset>
-      <button type="button" className="button small wide" title={t("The coarsest rounding at which no pixel changes")} disabled={search !== null || !sources.length} aria-busy={search !== null} onClick={() => void lightest()}>
+      <button type="button" className="button small wide" title={t("The coarsest rounding at which no pixel changes")} disabled={search !== null || !sources.length || waiting} aria-busy={search !== null} onClick={() => void lightest()}>
         <Feather size={17} aria-hidden="true" />
         {search === null ? t("Find the fewest decimals") : plural(search, "Trying {count} decimal…", "Trying {count} decimals…")}
       </button>
@@ -189,7 +191,7 @@ export function StepsPanel({ desk, steps, left, of, weight, sources }: Props) {
         <summary>{plural(off.length, "{count} step is switched off", "{count} steps are switched off")}</summary>
         <p className="note">They can change how the file looks or works, so they wait for you.</p>
         {off.length && sources.length ? (
-          <button type="button" className="button small" disabled={tried?.busy} aria-busy={tried?.busy} onClick={() => void tryOut()}>
+          <button type="button" className="button small" disabled={tried?.busy || waiting} aria-busy={tried?.busy} onClick={() => void tryOut()}>
             {tried?.busy ? t("Trying them one by one…") : t("Try what they would save")}
           </button>
         ) : null}

@@ -290,19 +290,34 @@ test.describe("the workspace", () => {
 
   test("the drawing keeps its place while points and shapes are chosen", async ({ page }) => {
     await tool.open(page);
-    const place = () => page.locator(".canvas").boundingBox();
-    const before = await place();
-    const [first] = await tool.points(page);
-    await page.mouse.click(first.x, first.y);
-    await expect(page.getByRole("group", { name: "Point" })).toBeVisible();
-    expect(await place()).toEqual(before);
-    await page.keyboard.press("Escape");
-    const film = (await page.locator(".film").boundingBox()) as { x: number; y: number; width: number; height: number };
-    await page.mouse.click(film.x + film.width * 0.21, film.y + film.height * 0.33);
-    await expect(page.getByRole("group", { name: "Chosen shape" })).toBeVisible();
-    expect(await place()).toEqual(before);
-    await settle(page, 300);
-    await shoot(page, "tool-shape");
+    for (const [width, height] of [
+      [1280, 720],
+      [1440, 900],
+      [1200, 800],
+      [1024, 768],
+      [800, 700],
+    ]) {
+      await page.setViewportSize({ width, height });
+      if (width === 800) await tool.drawer(page, "Steps");
+      await settle(page, 400);
+      const place = () => page.locator(".canvas").boundingBox();
+      const before = await place();
+      const [first] = await tool.points(page);
+      await page.mouse.click(first.x, first.y);
+      await expect(page.getByRole("group", { name: "Point" }), `a point at ${width}`).toBeVisible();
+      expect(await place(), `a point at ${width}`).toEqual(before);
+      await page.keyboard.press("Escape");
+      const film = (await page.locator(".film").boundingBox()) as { x: number; y: number; width: number; height: number };
+      await page.mouse.click(film.x + film.width * 0.21, film.y + film.height * 0.33);
+      await expect(page.getByRole("group", { name: "Chosen shape" }), `a shape at ${width}`).toBeVisible();
+      expect(await place(), `a shape at ${width}`).toEqual(before);
+      expect(await overflow(page), `${width}`).toEqual([]);
+      if (width === 1280 || width === 800) {
+        await settle(page, 300);
+        await shoot(page, width === 800 ? "tablet-shape" : "tool-shape");
+      }
+      await page.keyboard.press("Escape");
+    }
   });
 
   test("exports pictures, components, Android and data URIs", async ({ page }) => {
@@ -316,6 +331,14 @@ test.describe("the workspace", () => {
     await drawer.getByLabel("Width (px)").fill("640");
     const png = await contentOf(await tool.save(page, /^Download PNG/));
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([640, 387]);
+    // The size is still there when the drawer comes back and after the drawing has changed.
+    await tool.drawer(page, "Edit");
+    await tool.drawer(page, "Export");
+    await page.getByRole("slider", { name: "Decimals" }).press("ArrowLeft");
+    await expect.poll(() => tool.weight(page)).toBe(3445);
+    await expect(drawer.getByLabel("Width (px)")).toHaveValue("640");
+    const lighter = await contentOf(await tool.save(page, /^Download PNG/));
+    expect([lighter.readUInt32BE(16), lighter.readUInt32BE(20)]).toEqual([640, 387]);
     await drawer.getByRole("radio", { name: "Component" }).check();
     await expect(drawer.locator("pre")).toContainText("export function Rhinoceros(props: SVGProps<SVGSVGElement>)");
     await drawer.getByRole("radio", { name: "Vue" }).check();
@@ -443,6 +466,16 @@ test.describe("the workspace", () => {
     await tool.give(page, { "good.svg": square("#0000ff"), "letter.svg": "Dear Sir or Madam" });
     await expect(page.locator(".k-toasts")).toContainText("letter.svg");
     await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("good.svg");
+    // A set is made from what can be read. What cannot is named at the sprite and at the export.
+    await tool.give(page, { "fine.svg": square("#00aa00"), "cut-off.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M1 1h7` });
+    await expect(page.locator(".sprite")).toContainText("1 file is left out because its markup has an error: cut-off.svg", { timeout: 15_000 });
+    const sprite = (await contentOf(await tool.save(page, "Save the sprite"))).toString();
+    expect([...sprite.matchAll(/<symbol id="([^"]+)"/g)].map(([, id]) => id)).toEqual(["good", "fine"]);
+    await tool.drawer(page, "Export");
+    await expect(page.locator(".drawer")).toContainText("cut-off.svg");
+    await expect(page.locator(".drawer").getByRole("button", { name: "Download 2 images" })).toBeEnabled();
+    await settle(page, 300);
+    await shoot(page, "tool-left-out");
   });
 
   test("compares before and after in three ways", async ({ page }) => {
@@ -527,7 +560,8 @@ const stretch = (page: Page, lang: string) =>
     for (const node of texts) {
       const text = node.data.trim();
       if (!/\p{L}{3}/u.test(text) || known.has(text) || longer.get(node) === node.data) continue;
-      node.data = `${text}${text.includes(" ") ? " " : ""}${text.slice(0, Math.ceil(text.length * 0.4))}`;
+      const more = `${text}${text.includes(" ") ? " " : ""}${text.slice(0, Math.ceil(text.length * 0.4))}`;
+      node.data = node.data.replace(text, () => more);
       longer.set(node, node.data);
     }
   }, Object.values(JSON.parse(readFileSync(`public/locales/${lang}.json`, "utf8")) as Record<string, string>));
@@ -556,6 +590,12 @@ for (const lang of ["de", "uk", "ar"]) {
       await page.locator(`.rail-${name}`).click();
       await settle(page, 250);
       await fits(name);
+      if (name !== "code") {
+        // Each drawer opens at its head, and nothing lies on top of it.
+        const head = page.locator(".drawer > .panel-head");
+        await expect.soft(head.getByRole("heading"), name).toBeInViewport({ ratio: 1 });
+        expect.soft(await head.evaluate((row) => row.scrollHeight - row.clientHeight), `the head of ${name}`).toBeLessThan(2);
+      }
       await shoot(page, `narrow-${lang}-${name}`);
     }
     await page.setViewportSize({ width: 1280, height: 800 });

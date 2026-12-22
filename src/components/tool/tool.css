@@ -205,6 +205,8 @@ strong.strip-name {
   grid-area: drawer;
   position: relative;
   display: grid;
+  /* Without this a row may get lower than what stands in it once the drawer is full. */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 24px;
   width: 348px;
@@ -224,6 +226,7 @@ strong.strip-name {
 }
 .panel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: 40px;
@@ -231,8 +234,10 @@ strong.strip-name {
 .drawer > .panel-head {
   padding-inline-end: 38px;
 }
-.panel-head h2 {
+div.panel-head h2 {
   margin-inline-end: auto;
+  /* Rather a line of its own for the button than a broken word */
+  overflow-wrap: break-word;
   font-size: 28px;
 }
 .panel-head + .row {
@@ -543,7 +548,9 @@ strong.strip-name {
   border-top: 1px solid var(--line);
   background: var(--sheet);
 }
+/* Padding below it would let the choices show through under the button. */
 .drawer:has(.export-out) {
+  padding-bottom: 0;
   scroll-padding-bottom: 84px;
 }
 .pixels {
@@ -860,35 +867,6 @@ button.verdict {
   color: var(--soft);
   font-size: 15px;
 }
-/* What stands here changes with every click. The drawing above it must not move for that, so everything has to fit into one row. */
-@media (min-width: 761px) {
-  @container board (max-width: 640px) {
-    .board-foot[data-chosen] {
-      flex-wrap: nowrap;
-    }
-    .board-foot[data-chosen] .board-view > :is(.board-zoom, :first-child, :last-child) {
-      display: none;
-    }
-    .inspector {
-      flex: 1;
-      flex-wrap: nowrap;
-      gap: 6px;
-    }
-    .inspector-what {
-      margin-inline-end: auto;
-      line-height: 1.25;
-    }
-    .inspector .input {
-      width: 76px;
-    }
-    .board-hint[data-long] {
-      display: none;
-    }
-    .board-brief {
-      display: block;
-    }
-  }
-}
 @container board (max-width: 500px) {
   .modes label:not(:has(:checked)) em {
     display: none;
@@ -941,6 +919,50 @@ button.verdict {
 }
 .inspector .input {
   width: 92px;
+}
+/* What stands below the drawing changes with every click. The drawing must not move for that, so it all has to fit into one row. */
+@media (min-width: 761px) {
+  .board-foot[data-chosen] {
+    flex-wrap: nowrap;
+  }
+  .inspector {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .inspector-what {
+    margin-inline-end: auto;
+    line-height: 1.25;
+  }
+  @container board (max-width: 640px) {
+    .board-foot[data-chosen] .board-view > :is(.board-zoom, :first-child, :last-child) {
+      display: none;
+    }
+    .inspector {
+      gap: 6px;
+    }
+    .inspector .input {
+      width: 76px;
+    }
+    .board-hint[data-long] {
+      display: none;
+    }
+    .board-brief {
+      display: block;
+    }
+  }
+  @container board (max-width: 500px) {
+    .board-foot[data-chosen] .board-view {
+      display: none;
+    }
+  }
+  @container board (max-width: 400px) {
+    .inspector-what:not(:has(b)) {
+      display: none;
+    }
+    .inspector .input {
+      width: 68px;
+    }
+  }
 }
 .board-ruler {
   padding: 0 20px 8px;
@@ -1376,15 +1398,18 @@ button.verdict {
     margin-inline: -16px;
     padding-inline: 16px;
   }
+  /* Both ways in side by side */
+  .panel-head + .row .button {
+    padding-inline: 9px;
+  }
   .drawer-close {
     top: 10px;
   }
   .drawer > .panel-head {
-    flex-wrap: wrap;
     padding-inline-end: 44px;
     min-height: 44px;
   }
-  .panel-head h2 {
+  div.panel-head h2 {
     font-size: 25px;
   }
   .tool[data-panel="steps"]:not([data-start]) .drawer {
@@ -1525,6 +1550,10 @@ button.verdict {
 @media (max-width: 760px) and (max-height: 700px) {
   .tool:not([data-start]) :is(.drawer, .code) {
     height: 40dvh;
+  }
+  /* Drawing, ruler and sheet do not fit on top of each other. */
+  .tool[data-panel="steps"]:not([data-start]) .board-ruler {
+    display: none;
   }
 }
 @media (max-width: 350px) {

@@ -462,11 +462,12 @@
 /* Sheets of paper: they stay light in the dark. */
 .out-files {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 20px;
 }
 .out-files li {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -478,6 +479,7 @@
   --sheet: #fbfdfc;
 }
 .out-files h3 {
+  font-size: 20px;
   overflow-wrap: anywhere;
 }
 .out-files p {
@@ -496,25 +498,25 @@
   white-space: pre-wrap;
   word-break: break-all;
 }
+/* Three to a row, then two. */
 .out-svg {
-  grid-column: 1 / span 5;
+  flex: 34 1 34%;
 }
 .out-files .out-svg pre {
   max-height: 210px;
   font-size: 14px;
   line-height: 20px;
 }
-.out-png {
-  grid-column: 6 / span 3;
+.out-files .out-png {
+  flex: 24 1 24%;
+  min-width: 202px;
 }
 .out-jsx {
-  grid-column: 9 / span 4;
+  flex: 30 1 30%;
 }
-.out-css {
-  grid-column: 1 / span 6;
-}
+.out-css,
 .out-icons {
-  grid-column: 7 / span 6;
+  flex: 1 1 40%;
 }
 .out-pixels {
   width: 160px;
@@ -614,12 +616,10 @@
     justify-self: start;
   }
   .out-files li {
-    grid-column: span 6;
+    flex-basis: 40%;
   }
-  .out-svg,
-  .out-css,
-  .out-icons {
-    grid-column: 1 / -1 !important;
+  .out-files :is(.out-svg, .out-css, .out-icons) {
+    flex-basis: 100%;
   }
 }
 @media (max-width: 760px) {
@@ -663,6 +663,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .out-files li {
-    grid-column: 1 / -1 !important;
+    flex-basis: 100%;
   }
 }

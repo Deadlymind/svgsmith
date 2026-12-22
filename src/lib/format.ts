@@ -13,6 +13,9 @@ export function sizeText(bytes: number): string {
   return `${amount(value, step && value < 10 ? 1 : 0)} ${units[step]}`;
 }
 
+/** A few names, so that a message about two hundred files stays readable. */
+export const someNames = (names: readonly string[]): string => `${names.slice(0, 3).join(", ")}${names.length > 3 ? " …" : ""}`;
+
 /** What became of the weight: −67%. As long as something is left it never says a hundred. */
 export function changeText(before: number, after: number): string {
   const exact = before > 0 ? after / before - 1 : 0;

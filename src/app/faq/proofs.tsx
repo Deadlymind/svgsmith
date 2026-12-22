@@ -24,9 +24,11 @@ export function Weights({ rows }: { rows: Weighed[] }) {
         {rows.map(({ label, before, after }) => (
           <tr key={label} style={{ "--before": before / most, "--after": after / most } as CSSProperties}>
             <th scope="row">{t(label)}</th>
-            <td>{amount(before)}</td>
-            <td>{amount(after)}</td>
-            <td dir="ltr">{changeText(before, after)}</td>
+            <td translate="no">{amount(before)}</td>
+            <td translate="no">{amount(after)}</td>
+            <td translate="no" dir="ltr">
+              {changeText(before, after)}
+            </td>
           </tr>
         ))}
       </tbody>

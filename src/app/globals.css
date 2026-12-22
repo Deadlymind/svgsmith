@@ -266,6 +266,11 @@ pre {
   border-color: var(--edge);
   background: transparent;
   color: var(--soft);
+  /* What is back in a moment does not have to turn grey for it. */
+  transition:
+    background-color 0.12s 0.25s,
+    border-color 0.12s 0.25s,
+    color 0.12s 0.25s;
 }
 /* What is struck gets flatter. */
 .button:active:not(:disabled) {

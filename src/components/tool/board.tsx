@@ -147,8 +147,7 @@ export function Board(props: Props) {
       if (!sameGrip(grip, near)) setNear(grip);
     },
     tap: (place, event) => {
-      const touch = event.pointerType !== "mouse";
-      const grip = points.find(place.x, place.y, place.unit * (touch ? finger : mouse));
+      const grip = event.pointerType === "mouse" ? null : points.find(place.x, place.y, place.unit * finger);
       if (grip) points.hold(grip);
       else choose(place);
     },

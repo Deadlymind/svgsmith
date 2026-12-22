@@ -3,7 +3,7 @@ import { ClipboardPaste, CodeXml, Files, FolderOpen, ListChecks, PencilRuler, Sh
 import { useEffect, useMemo, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { type Command, isWriting, toast, useCommands, useIntake } from "@/kit";
-import { sizeText } from "@/lib/format";
+import { sizeText, someNames } from "@/lib/format";
 import { transformSvg } from "@/lib/svg/edit";
 import type { Result } from "@/lib/svg/engine";
 import { ACCEPT, MAX_BYTES, type Read, readFiles, takeWaiting } from "@/lib/svg/incoming";
@@ -12,7 +12,7 @@ import { looksLikeSvg, normalizeInput } from "@/lib/svg/parse";
 import { DEFAULT_SETTINGS } from "@/lib/svg/plugins";
 import { SAMPLES } from "@/lib/svg/samples";
 import { useLocale } from "@/use-locale";
-import { actionsOf, isResult, type Ready } from "./actions";
+import { actionsOf, type Ready } from "./actions";
 import { Bench, type Looks, type Tab } from "./bench";
 import type { Mode } from "./board";
 import type { Backdrop } from "./canvas";
@@ -42,11 +42,10 @@ const PANELS: { id: Panel; label: string; icon: typeof Files; key?: string }[] =
 
 /** Names the files that stay outside, and why. */
 function tell({ tooLarge, notSvg, failed }: Read): void {
-  const names = (list: string[]) => `${list.slice(0, 3).join(", ")}${list.length > 3 ? " …" : ""}`;
   const limit = sizeText(MAX_BYTES);
-  if (tooLarge.length) toast.error(plural(tooLarge.length, "{count} file skipped: larger than {limit}", "{count} files skipped: larger than {limit}", { limit }), { description: names(tooLarge) });
-  if (notSvg.length) toast.error(plural(notSvg.length, "{count} file skipped: no SVG markup found", "{count} files skipped: no SVG markup found"), { description: names(notSvg) });
-  if (failed.length) toast.error(t("Those files could not be read."), { description: names(failed) });
+  if (tooLarge.length) toast.error(plural(tooLarge.length, "{count} file skipped: larger than {limit}", "{count} files skipped: larger than {limit}", { limit }), { description: someNames(tooLarge) });
+  if (notSvg.length) toast.error(plural(notSvg.length, "{count} file skipped: no SVG markup found", "{count} files skipped: no SVG markup found"), { description: someNames(notSvg) });
+  if (failed.length) toast.error(t("Those files could not be read."), { description: someNames(failed) });
 }
 
 const none: string[] = [];
@@ -96,19 +95,22 @@ export function Tool({ first }: { first: First }) {
   const paste = useRef<HTMLDialogElement>(null);
   const loadSamples = useSamples(desk);
 
+  // What there is to show. A file that is just being worked on appears as it was a moment ago, and nothing leaves the page until it is done.
   const ready = useMemo(
     () =>
       items.flatMap((one): Ready[] => {
-        const outcome = results.outcome(one);
-        return isResult(outcome) ? [{ item: one, result: outcome }] : [];
+        const last = results.last(one);
+        return last && results.outcome(one)?.status !== "error" ? [{ item: one, result: last }] : [];
       }),
     [items, results],
   );
+  const broken = useMemo(() => items.filter((one) => results.outcome(one)?.status === "error").map(({ name }) => name), [items, results]);
   const mine = useMemo(() => (item ? ready.filter((one) => one.item === item) : ready), [ready, item]);
   const last = item ? results.last(item) : null;
   const shown = item ? (last ? [{ item, result: last }] : []) : ready;
   const weight = shown.length ? { before: shown.reduce((sum, { result }) => sum + result.before.raw, 0), after: shown.reduce((sum, { result }) => sum + result.after.raw, 0) } : null;
   const outcome = item ? results.outcome(item) : undefined;
+  const waiting = item ? !outcome : results.waiting > 0;
   const known = useMemo(() => ({ source: first.result.source, key: stopsKey(DEFAULT_SETTINGS), bytes: first.bytes }), [first]);
   const stops = useStops(item && outcome?.status === "ok" ? item.source : null, settings, engaged || !desk.sample, known);
 
@@ -189,7 +191,7 @@ export function Tool({ first }: { first: First }) {
     <div className="tool" data-panel={panel ?? undefined} data-start={chosen === "start" || undefined} onPointerDownCapture={() => setEngaged(true)} onKeyDownCapture={() => setEngaged(true)}>
       {field}
       <h1 className="unseen">SVG optimiser</h1>
-      <Strip desk={desk} results={results} weight={weight} ready={mine} actions={actions} onOpen={pick} />
+      <Strip desk={desk} results={results} weight={weight} empty={!mine.length} actions={actions} onOpen={pick} />
       <nav className="rail" aria-label={t("Drawers")}>
         {PANELS.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" data-once className={`rail-${id}`} aria-expanded={panel === id} aria-controls={id === "code" ? undefined : "drawer"} onClick={() => setChosen(panel === id ? null : id)}>
@@ -199,12 +201,13 @@ export function Tool({ first }: { first: First }) {
         ))}
       </nav>
       {panel && panel !== "code" ? (
-        <section className="drawer" id="drawer" aria-label={t(PANELS.find(({ id }) => id === panel)?.label ?? "")}>
+        // A drawer of its own for each of them, so that none opens scrolled to where another one was left.
+        <section key={panel} className="drawer" id="drawer" aria-label={t(PANELS.find(({ id }) => id === panel)?.label ?? "")}>
           <button type="button" className="icon-button drawer-close" aria-label={t("Close")} title={t("Close")} onClick={() => setChosen(null)}>
             <X size={19} aria-hidden="true" />
           </button>
           {panel === "steps" ? (
-            <StepsPanel key={item ? "one" : "all"} desk={desk} steps={item ? (last?.steps ?? []) : together(ready)} left={item ? (last?.left ?? none) : none} of={item ? item.id : `all ${items.length}`} weight={weight?.after ?? 0} sources={mine.map(({ result }) => result.source)} />
+            <StepsPanel key={item ? "one" : "all"} desk={desk} steps={item ? (last?.steps ?? []) : together(ready)} left={item ? (last?.left ?? none) : none} of={item ? item.id : `all ${items.length}`} weight={weight?.after ?? 0} sources={mine.map(({ item: one }) => one.source)} waiting={waiting} />
           ) : panel === "edit" ? (
             item ? (
               <EditPanel key={item.id} desk={desk} item={item} />
@@ -221,10 +224,12 @@ export function Tool({ first }: { first: First }) {
           ) : (
             <ExportPanel
               files={mine}
+              waiting={waiting}
+              broken={item ? none : broken}
               kind={kind}
               onKind={setKind}
               set={!item}
-              reason={!items.length ? t("There is nothing to download yet.") : outcome?.status === "error" ? t("Fix the markup in the code view first. Exports are made from the optimised result.") : t("Optimising…")}
+              reason={!items.length ? t("There is nothing to download yet.") : waiting ? t("Optimising…") : t("Fix the markup in the code view first. Exports are made from the optimised result.")}
             />
           )}
         </section>
@@ -232,7 +237,7 @@ export function Tool({ first }: { first: First }) {
       {item ? (
         <Bench key={item.id} desk={desk} item={item} outcome={outcome} last={last} stops={stops} looks={looks} onCode={openCode} />
       ) : items.length ? (
-        <SetBench desk={desk} results={results} ready={ready} looks={looks} look={spriteLook} onLook={setSpriteLook} />
+        <SetBench desk={desk} results={results} ready={ready} broken={broken} looks={looks} look={spriteLook} onLook={setSpriteLook} />
       ) : (
         <div className="empty">
           <h2>Nothing on the bench</h2>

@@ -1,10 +1,10 @@
 "use client";
 import { ChevronDown, Copy, Download, Wand2 } from "lucide-react";
-import { type CSSProperties, useId, useMemo, useState } from "react";
+import { type CSSProperties, useId, useMemo } from "react";
 import { plural, t } from "@/i18n";
 import { copy, save, toast } from "@/kit";
 import { TextField } from "@/components/parts/text-field";
-import { amount, changeText } from "@/lib/format";
+import { amount, changeText, someNames } from "@/lib/format";
 import { highlightXml } from "@/lib/svg/highlight";
 import { bytesOf } from "@/lib/svg/optimize";
 import { svgDataUri } from "@/lib/svg/raster";
@@ -13,24 +13,35 @@ import { describeFinding, TRAIT_NAMES } from "@/lib/svg/set-words";
 import { forPage, needsPage, type SpriteHome, symbolPicture, toSprite, usage } from "@/lib/svg/sprite";
 import type { Ready } from "./actions";
 import type { Looks } from "./bench";
+import { Broken } from "./broken";
 import { CodeBlock } from "./code-block";
 import { Divider } from "./divider";
 import { Menu } from "./menu";
+import { useKept } from "./use-kept";
 import { useMeasured } from "./use-measured";
 import type { Results } from "./use-results";
 import type { Desk } from "./use-work";
 
 export type SpriteLook = { prefix: string; currentColor: boolean };
-type Props = { desk: Desk; results: Results; ready: Ready[]; looks: Looks; look: SpriteLook; onLook: (look: SpriteLook) => void };
+type Props = {
+  desk: Desk;
+  results: Results;
+  ready: Ready[];
+  /** Names of files that cannot be part of the sprite. */
+  broken: readonly string[];
+  looks: Looks;
+  look: SpriteLook;
+  onLook: (look: SpriteLook) => void;
+};
 
 const spriteFile = "sprite.svg";
 const shownLength = 120_000;
 
 /** The code of the sheet, and how a page uses it. */
-function SpritePane({ ready, look, onLook }: Pick<Props, "ready" | "look" | "onLook">) {
-  const [tab, setTab] = useState<"sheet" | "use">("sheet");
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [home, setHome] = useState<SpriteHome>("file");
+function SpritePane({ ready, broken, waiting, look, onLook }: Pick<Props, "ready" | "broken" | "look" | "onLook"> & { waiting: boolean }) {
+  const [tab, setTab] = useKept<"sheet" | "use">("sprite-tab", "sheet");
+  const [chosen, setChosen] = useKept<string | null>("sprite-symbol", null);
+  const [home, setHome] = useKept<SpriteHome>("sprite-home", "file");
   const id = useId();
   const sprite = useMemo(() => toSprite(ready.map(({ item, result }) => ({ name: item.name, svg: result.output })), look), [ready, look]);
   const sheet = home === "page" ? forPage(sprite) : sprite.svg;
@@ -75,24 +86,32 @@ function SpritePane({ ready, look, onLook }: Pick<Props, "ready" | "look" | "onL
           </label>
         </fieldset>
         {home === "file" && needsPage(sprite) ? <p className="note bad">Some icons use gradients, clipping or filters. Browsers may leave those out when the sprite is a file of its own, but not when it is inside the page.</p> : null}
-        {tab === "sheet" ? (
+        <Broken names={broken} />
+        {sprite.skipped.length ? (
+          <p className="note bad">
+            {plural(sprite.skipped.length, "{count} file is left out because it does not say how large it is: {names}", "{count} files are left out because they do not say how large they are: {names}", { names: someNames(sprite.skipped) })}
+          </p>
+        ) : null}
+        {!symbol ? (
+          <p className="note">{waiting ? t("Optimising…") : t("There is nothing to download yet.")}</p>
+        ) : tab === "sheet" ? (
           <>
             <pre className="output" dir="ltr" translate="no" data-user-content="" tabIndex={0} role="region" aria-label={t("Code of the sprite")}>
               <code dangerouslySetInnerHTML={{ __html: highlightXml(sheet.slice(0, shownLength)) }} />
             </pre>
             {sheet.length > shownLength ? <p className="output-more">{t("Shown are the first {count} characters. Copy and download take the whole file.", { count: amount(shownLength) })}</p> : null}
             <div className="row">
-              <button type="button" className="button small" onClick={() => copy(sheet, t("Sprite copied"))}>
+              <button type="button" className="button small" disabled={waiting} title={waiting ? t("Optimising…") : undefined} onClick={() => copy(sheet, t("Sprite copied"))}>
                 <Copy size={16} aria-hidden="true" />
                 Copy
               </button>
-              <button type="button" data-once className="button small" onClick={() => save(new Blob([sheet], { type: "image/svg+xml" }), spriteFile)}>
+              <button type="button" data-once className="button small" disabled={waiting} title={waiting ? t("Optimising…") : undefined} onClick={() => save(new Blob([sheet], { type: "image/svg+xml" }), spriteFile)}>
                 <Download size={16} aria-hidden="true" />
                 Save the sprite
               </button>
             </div>
           </>
-        ) : symbol ? (
+        ) : (
           <>
             <p className="note">{home === "file" ? t("Put {file} next to your page and write this wherever an icon belongs.", { file: spriteFile }) : t("Paste the sprite once right after <body>, then write this wherever an icon belongs.")}</p>
             <CodeBlock code={usage(symbol, home, spriteFile)} label={t("Code for one icon")} copied={t("Markup copied")} />
@@ -109,15 +128,14 @@ function SpritePane({ ready, look, onLook }: Pick<Props, "ready" | "look" | "onL
               ))}
             </ul>
           </>
-        ) : null}
-        {sprite.skipped.length ? <p className="note bad">{t("Left out, because they do not say how large they are: {names}", { names: sprite.skipped.join(", ") })}</p> : null}
+        )}
       </div>
     </section>
   );
 }
 
 /** All files at once: do they belong together, and what do they weigh as one sprite? */
-export function SetBench({ desk, results, ready, looks, look, onLook }: Props) {
+export function SetBench({ desk, results, ready, broken, looks, look, onLook }: Props) {
   const { items } = desk.work;
   const measured = useMeasured(items);
   const report = useMemo(() => checkSet(items.map(({ id, name, source }) => ({ id, name, svg: source })), measured), [items, measured]);
@@ -201,7 +219,7 @@ export function SetBench({ desk, results, ready, looks, look, onLook }: Props) {
         </ul>
       </section>
       <Divider share={looks.share} onShare={(share) => looks.set({ share })} />
-      <SpritePane ready={ready} look={look} onLook={onLook} />
+      <SpritePane ready={ready} broken={broken} waiting={results.waiting > 0} look={look} onLook={onLook} />
     </div>
   );
 }

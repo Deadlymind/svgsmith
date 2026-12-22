@@ -82,10 +82,17 @@ export function FilesPanel({ desk, results, onOpen, onPaste }: Props) {
   const { items, active } = desk.work;
   const load = useSamples(desk);
   const { savedAt, refused, pending } = desk.draft;
-  // Stepping from file to file keeps the entry of the current one in sight.
+  // Stepping from file to file keeps the entry of the current one in sight. On opening, the head of the drawer stays when the entry begins below it.
   const list = useRef<HTMLUListElement>(null);
+  const opened = useRef(false);
   useEffect(() => {
-    list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+    const drawer = list.current?.closest(".drawer");
+    const entry = list.current?.querySelector("[aria-current]")?.getBoundingClientRect();
+    if (drawer && entry) {
+      const { top, bottom, height } = drawer.getBoundingClientRect();
+      if (opened.current ? entry.top < top || entry.bottom > bottom : entry.top > bottom) drawer.scrollTop += entry.top - top - (height - entry.height) / 2;
+    }
+    opened.current = true;
   }, [active]);
   return (
     <>

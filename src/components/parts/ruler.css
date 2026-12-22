@@ -77,6 +77,8 @@
   clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%);
 }
 .ruler-stops {
+  /* Also in scripts whose own font has wider figures */
+  font-family: var(--type);
   display: flex;
   justify-content: space-between;
   margin-top: 3px;

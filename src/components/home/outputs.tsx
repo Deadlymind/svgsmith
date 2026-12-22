@@ -42,7 +42,7 @@ function Pixels({ svg }: { svg: string }) {
   return <canvas ref={canvas} className="out-pixels" width={pixels} height={pixels} aria-hidden="true" />;
 }
 
-/** Curves from the drawing to each of its files, wherever the layout has put them. */
+/** A curve from the drawing to each row of files, and on from one file to the next, wherever the layout has put them. */
 function Wires() {
   const picture = useRef<SVGSVGElement>(null);
   const [wires, setWires] = useState<string[]>([]);
@@ -53,12 +53,14 @@ function Wires() {
       const zero = area.getBoundingClientRect();
       const from = area.querySelector("[data-from]")?.getBoundingClientRect();
       if (!from) return;
+      const ports = [...area.querySelectorAll("[data-port]")].map((port) => port.getBoundingClientRect());
       setWires(
-        [...area.querySelectorAll("[data-port]")].map((port) => {
-          const to = port.getBoundingClientRect();
+        ports.map((to, index) => {
           const ahead = to.left > from.left;
-          const [x1, y1] = [(ahead ? from.right : from.left) - zero.left, from.top + from.height / 2 - zero.top];
           const [x2, y2] = [(ahead ? to.left : to.right) - zero.left, to.top + 28 - zero.top];
+          const before = ports[index - 1];
+          if (before && Math.abs(before.top - to.top) < 4) return `M${(ahead ? before.right : before.left) - zero.left} ${y2}H${x2}`;
+          const [x1, y1] = [(ahead ? from.right : from.left) - zero.left, from.top + from.height / 2 - zero.top];
           const reach = (x2 - x1) * 0.55;
           return `M${x1} ${y1}C${x1 + reach} ${y1} ${x2 - reach} ${y2} ${x2} ${y2}`;
         }),

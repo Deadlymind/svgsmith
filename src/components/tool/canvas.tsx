@@ -146,8 +146,9 @@ export function Canvas({ label, describedBy, size, area, view, onView, backdrop,
     if (now?.id !== event.pointerId) return;
     press.current = null;
     setPanning(false);
+    // What was taken when the pointer went down is not looked for a second time.
     if (now.kind === "hand") hand?.up();
-    if (!now.moved && event.type === "pointerup" && event.button === 0) hand?.tap(placeOf(event), event);
+    else if (!now.moved && event.type === "pointerup" && event.button === 0) hand?.tap(placeOf(event), event);
   };
   const key = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) return;
