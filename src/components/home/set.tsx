@@ -54,7 +54,7 @@ export function IconSet({ set }: { set: SmithySet }) {
           <button type="button" className="button small" onClick={() => copy(snippet, t("Markup copied"))}>
             Copy
           </button>
-          <button type="button" className="button small" onClick={() => save(new Blob([set.sprite], { type: "image/svg+xml" }), "smithy.svg")}>
+          <button type="button" data-once className="button small" onClick={() => save(new Blob([set.sprite], { type: "image/svg+xml" }), "smithy.svg")}>
             Save the sprite
           </button>
           <button

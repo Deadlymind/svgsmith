@@ -450,9 +450,13 @@ body:has(.tool) {
   object-fit: contain;
 }
 .file-name {
+  display: -webkit-box;
+  overflow: hidden;
   align-self: end;
   font-weight: 600;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .file-facts {
   display: flex;
@@ -1073,10 +1077,14 @@ button.verdict {
   object-fit: contain;
 }
 .family-title {
+  display: -webkit-box;
+  overflow: hidden;
   max-width: 100%;
   padding-inline: 6px;
   font-weight: 600;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .family-size {
   color: var(--soft);
@@ -1372,8 +1380,10 @@ button.verdict {
     padding: 4px 12px;
     font-size: 14.5px;
   }
-  .notice {
+  .notices {
     grid-area: 3 / 1 / auto / -1;
+  }
+  .notice {
     flex-wrap: wrap;
     padding-inline: 12px;
   }
@@ -1433,7 +1443,7 @@ button.verdict {
     font-size: 17px;
   }
   /* A sheet takes the room of everything that is not the drawing. */
-  .tool[data-panel]:not([data-start]) :is(.modes, .board-view, .marks, .ring, .inspector),
+  .tool[data-panel]:not([data-start]) :is(.modes, .board-view, .marks, .ring, .inspector, .notice:not([data-tone])),
   .tool[data-panel]:not([data-start], [data-panel="steps"]) .board-ruler {
     display: none;
   }
@@ -1446,6 +1456,31 @@ button.verdict {
   }
   .input {
     font-size: 16px;
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .tool:not([data-start]) :is(.drawer, .code) {
+    height: 40dvh;
+  }
+}
+@media (max-width: 350px) {
+  .strip-out {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .strip-doors {
+    gap: 3px;
+  }
+  .strip-doors .main {
+    padding-inline: 11px;
+  }
+  .weight-was {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .verdict {
+    padding-inline: 8px;
+    font-size: 13px;
   }
 }
 /* In low windows the page scrolls instead of squeezing the drawing. */

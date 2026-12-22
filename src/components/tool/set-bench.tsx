@@ -85,7 +85,7 @@ function SpritePane({ ready, look, onLook }: Pick<Props, "ready" | "look" | "onL
                 <Copy size={16} aria-hidden="true" />
                 Copy
               </button>
-              <button type="button" className="button small" onClick={() => save(new Blob([sheet], { type: "image/svg+xml" }), spriteFile)}>
+              <button type="button" data-once className="button small" onClick={() => save(new Blob([sheet], { type: "image/svg+xml" }), spriteFile)}>
                 <Download size={16} aria-hidden="true" />
                 Save the sprite
               </button>
@@ -182,7 +182,7 @@ export function SetBench({ desk, results, ready, looks, look, onLook }: Props) {
               <li key={item.id} data-odd={notes.length > 0 || undefined}>
                 <button type="button" onClick={() => desk.show(item.id)}>
                   <span className="family-picture">{last ? <img src={svgDataUri(last.output)} alt="" loading="lazy" /> : null}</span>
-                  <span className="family-title" data-user-content="" translate="no">
+                  <span className="family-title" data-user-content="" translate="no" title={item.name}>
                     {item.name.replace(/\.svg$/i, "")}
                   </span>
                   <span className="family-size">

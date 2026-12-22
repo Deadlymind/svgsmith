@@ -37,7 +37,7 @@ function Entry({ item, desk, results }: { item: Item; desk: Desk; results: Resul
     <li>
       <button type="button" className="file" aria-current={desk.work.active === item.id || undefined} onClick={() => desk.show(item.id)}>
         <span className="file-picture checks">{last ? <img src={svgDataUri(last.output)} alt="" loading="lazy" /> : null}</span>
-        <span className="file-name" data-user-content="" translate="no">
+        <span className="file-name" data-user-content="" translate="no" title={item.name}>
           {item.name}
         </span>
         <span className="file-facts">

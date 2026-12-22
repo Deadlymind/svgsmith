@@ -38,6 +38,14 @@ function holdStill(doc: Document, root: SVGSVGElement): void {
   root.append(style);
 }
 
+/** The drawing as it is before anything moves. */
+export function atRest(svg: string): string {
+  const parsed = parseSvg(ensureXmlns(svg));
+  if (!parsed.ok) return svg;
+  holdStill(parsed.doc, parsed.root);
+  return serializeSvg(parsed.doc);
+}
+
 /**
  * Gives the root element explicit pixel dimensions. Without them browsers disagree about the
  * size of the image (and Firefox refuses to draw it to a canvas at all).

@@ -36,7 +36,7 @@ export function CodeBlock({ title, code, look = "xml", wrap = false, label, copi
           Copy
         </button>
         {file ? (
-          <button type="button" className="button small" onClick={() => save(new Blob([code], { type: file.type }), file.name)}>
+          <button type="button" data-once className="button small" onClick={() => save(new Blob([code], { type: file.type }), file.name)}>
             <Download size={16} aria-hidden="true" />
             {t("Download {file}", { file: file.name.slice(file.name.lastIndexOf(".")) })}
           </button>

@@ -12,7 +12,7 @@ import type { DrawnShape } from "@/lib/svg/drawing";
 import { type Grip, type Mark, sameGrip } from "@/lib/svg/grips";
 import type { ViewBox } from "@/lib/svg/parse";
 import { outlineOf, shapeUnder } from "@/lib/svg/pick";
-import { type Diff, svgDataUri, verdictOf } from "@/lib/svg/raster";
+import { atRest, type Diff, svgDataUri, verdictOf } from "@/lib/svg/raster";
 import { Canvas, type Backdrop, type Hand, type Place } from "./canvas";
 import { Inspector } from "./inspector";
 import { FINEST, type Stop } from "./use-stops";
@@ -60,6 +60,8 @@ type Props = {
   onPrecision: (precision: number) => void;
   stops: readonly (Stop | undefined)[];
   notice: ReactNode;
+  /** The drawing moves by itself. Its points and changed pixels belong to the drawing at rest. */
+  animated: boolean;
   busy: boolean;
 };
 
@@ -89,9 +91,10 @@ const Picture = ({ svg, name }: { svg: string; name: string }) => <img src={svgD
 
 /** The board with the drawing: its points to edit, or both versions to compare. */
 export function Board(props: Props) {
-  const { name, source, output, size, area, points, shape, onShape, onRemoveShape, mode, onMode, view, onView, zoom, backdrop, onBackdrop, compared, precision, onPrecision, stops, notice, busy } = props;
+  const { name, source, output, size, area, points, shape, onShape, onRemoveShape, mode, onMode, view, onView, zoom, backdrop, onBackdrop, compared, precision, onPrecision, stops, notice, animated, busy } = props;
   const before = useMemo(() => <Picture svg={source} name={t("{file} before", { file: name })} />, [source, name]);
   const after = useMemo(() => <Picture svg={output} name={t("{file} optimised", { file: name })} />, [output, name]);
+  const still = useMemo(() => (animated ? <Picture svg={atRest(output)} name={t("{file} optimised", { file: name })} /> : after), [animated, output, name, after]);
   const [cut, setCut] = useState(0.5);
   const [near, setNear] = useState<Grip | null>(null);
   const held = useRef<{ grip: Grip; from: Place; begun: boolean } | null>(null);
@@ -191,7 +194,7 @@ export function Board(props: Props) {
         </fieldset>
         <Verdict diff={compared.diff} onShow={() => onMode("diff")} />
       </div>
-      {notice}
+      <div className="notices">{notice}</div>
       {mode === "side" ? (
         <div className="pair">
           <Canvas {...shared} label={t("Original")} over={<span className="canvas-label start">{t("Original")}</span>}>
@@ -234,12 +237,12 @@ export function Board(props: Props) {
         </Canvas>
       ) : mode === "diff" ? (
         <Canvas {...shared} label={t("Pixels that changed, in magenta")} over={compared.last ? <span className="canvas-label start">{plural(compared.last.changed, "{total} changed pixel", "{total} changed pixels", { total: amount(compared.last.changed) })}</span> : null}>
-          <div className="faded">{after}</div>
+          <div className="faded">{still}</div>
           <Changed diff={compared.last} />
         </Canvas>
       ) : (
         <Canvas {...shared} label={t("The drawing with its points")} describedBy="board-keys" hand={hand} cursor={moving ? "grabbing" : near ? "grab" : undefined}>
-          {after}
+          {still}
           {shape && points.drawing ? (
             <svg className="marks" viewBox={`${area.x} ${area.y} ${area.width} ${area.height}`} preserveAspectRatio="none" aria-hidden="true">
               <path className="marks-shape" d={outlineOf(shape)} />

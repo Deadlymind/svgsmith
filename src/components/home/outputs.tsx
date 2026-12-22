@@ -118,7 +118,7 @@ export function Outputs({ icons }: { icons: SmithyIcon[] }) {
           <pre dir="ltr" translate="no">
             <code>{svg}</code>
           </pre>
-          <button type="button" className="button small" onClick={() => save(new Blob([svg], { type: "image/svg+xml" }), name)}>
+          <button type="button" data-once className="button small" onClick={() => save(new Blob([svg], { type: "image/svg+xml" }), name)}>
             Download SVG
           </button>
         </li>
@@ -126,7 +126,7 @@ export function Outputs({ icons }: { icons: SmithyIcon[] }) {
           <h3 translate="no">{`${base}.png`}</h3>
           <Pixels svg={svg} />
           <p>{t("Any size up to 8 times, here {size} pixels", { size: amount(pngSize) })}</p>
-          <button type="button" className="button small" onClick={() => void png().catch(fail)}>
+          <button type="button" data-once className="button small" onClick={() => void png().catch(fail)}>
             Download PNG
           </button>
         </li>
@@ -160,7 +160,7 @@ export function Outputs({ icons }: { icons: SmithyIcon[] }) {
             ))}
           </div>
           <p>{t("{count} sizes and the lines for your page, in one ZIP", { count: FAVICON_SIZES.length })}</p>
-          <button type="button" className="button small" onClick={() => void favicons().catch(fail)}>
+          <button type="button" data-once className="button small" onClick={() => void favicons().catch(fail)}>
             Download favicon set
           </button>
         </li>

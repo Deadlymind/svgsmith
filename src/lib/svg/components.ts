@@ -50,7 +50,7 @@ function prepare(svg: string, options: ComponentOptions): XmlElement {
   const known = (name: string) => !name.includes(":") || /^(?:xlink|xml|xmlns):/.test(name);
   for (const element of walk(root)) {
     element.attributes = element.attributes.filter(([name]) => known(name) && !/^on/i.test(name) && (!name.startsWith("xmlns:") || name === "xmlns:xlink"));
-    element.children = element.children.filter((child) => typeof child === "string" || (known(child.name) && child.name.toLowerCase() !== "script"));
+    element.children = element.children.filter((child) => typeof child === "string" || (known(child.name) && !/^(?:script|metadata)$/i.test(child.name)));
   }
   if (options.currentColor) {
     followText(root);

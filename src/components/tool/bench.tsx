@@ -111,7 +111,7 @@ export function Bench({ desk, item, outcome, last, stops, looks, onCode }: Props
   const moving = !failed && last?.moving ? (
     <div className="notice">
       <Clapperboard size={18} aria-hidden="true" />
-      <p>{t("This file is animated. Steps that would break the animation are left out, and the pixel check compares the drawing at rest.")}</p>
+      <p>{t("This file is animated. Steps that would break the animation are left out. Slider and Side by side play it, Points and Difference show the drawing at rest.")}</p>
     </div>
   ) : null;
   const unsafe = useMemo(() => (settings.sanitize ? 0 : unsafeParts(item.source).length), [settings.sanitize, item.source]);
@@ -183,6 +183,7 @@ export function Bench({ desk, item, outcome, last, stops, looks, onCode }: Props
         precision={settings.precision}
         onPrecision={(precision) => desk.set({ precision }, "precision")}
         stops={scale}
+        animated={last?.moving ?? false}
         notice={
           <>
             {notice}

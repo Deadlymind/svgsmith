@@ -7,6 +7,7 @@ import { type ReactNode, useRef } from "react";
 import { LanguageMenu } from "@/app/language";
 import { Kit, LoadoutButton } from "@/kit";
 import { pages, siteConfig } from "@/lib/site";
+import { useCalmClicks } from "./use-calm-clicks";
 import "./shell.css";
 
 function Header({ route }: { route: string }) {
@@ -66,6 +67,7 @@ function Footer() {
 /** What stands around every page, and the parts all Loadout apps share. */
 export function Shell({ children }: { children: ReactNode }) {
   const route = usePathname().replace(/\/?$/, "/");
+  useCalmClicks();
   return (
     <ThemeProvider attribute="class" defaultTheme="system" disableTransitionOnChange>
       <a className="skip" href="#main">

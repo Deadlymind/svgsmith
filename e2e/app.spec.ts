@@ -114,7 +114,7 @@ test("one drawing leaves as five files", async ({ page }) => {
   const section = page.locator(".outputs");
   await section.getByRole("radio", { name: "hammer" }).check();
   await expect(section.getByRole("heading", { name: "hammer.svg" })).toBeVisible();
-  await section.scrollIntoViewIfNeeded();
+  await section.evaluate((element) => element.scrollIntoView());
   await settle(page, 400);
   await shoot(page, "home-outputs");
   await expect(section.locator("pre").nth(1)).toContainText("Hammer");
@@ -376,8 +376,15 @@ test.describe("the workspace", () => {
     await expect(page.locator(".drawer")).toContainText("steps are left out for this file");
     await expect.poll(() => tool.code(page)).toMatch(/opacity="0"><animate /);
     expect((await tool.code(page)).match(/<circle/g)).toHaveLength(3);
+    // Points lie on the drawing at rest. The slider shows it moving.
+    const picture = async (at = 0) => decodeURIComponent((await page.locator(".film img").nth(at).getAttribute("src")) ?? "");
+    expect(await picture()).toContain("animation:none!important");
+    expect(await picture()).not.toContain("<animate");
     await settle(page, 300);
     await shoot(page, "tool-animated");
+    await page.getByRole("radio", { name: "Slider" }).check();
+    expect(await picture(1)).toContain("<animate");
+    expect(await picture(1)).not.toContain("animation:none!important");
   });
 
   test("says when a colour cannot be read, and when a part lies outside", async ({ page }) => {
@@ -468,6 +475,57 @@ test.describe("the workspace on a phone", () => {
   });
 });
 
+/** Texts that have no translation yet get as long as one may well be. Names and code stay as they are. */
+const stretch = (page: Page, lang: string) =>
+  page.evaluate((translated) => {
+    const known = new Set(translated);
+    const skip = "[translate=no]:not(html), [data-user-content], [data-kit], pre, code, textarea, script, style, svg";
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => (node instanceof Element && node.matches(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const texts: Text[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node instanceof Text) texts.push(node);
+    for (const node of texts) {
+      const text = node.data.trim();
+      if (!/\p{L}{3}/u.test(text) || known.has(text)) continue;
+      node.data = `${text}${text.includes(" ") ? " " : ""}${text.slice(0, Math.ceil(text.length * 0.4))}`;
+    }
+  }, Object.values(JSON.parse(readFileSync(`public/locales/${lang}.json`, "utf8")) as Record<string, string>));
+
+for (const lang of ["de", "uk", "ar"]) {
+  test(`fits the narrowest phone in ${lang}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 320, height: 700 });
+    const open = async (route: string) => {
+      await page.goto(`${route}?lang=${lang}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+      await settle(page, 400);
+    };
+    const fits = async (where: string) => {
+      await stretch(page, lang);
+      await page.waitForTimeout(150);
+      expect.soft(await overflow(page), where).toEqual([]);
+    };
+    for (const route of ["/", "/faq/", "/privacy/"]) {
+      await open(route);
+      await fits(route);
+    }
+    await open("/optimize/");
+    await fits("the drawing");
+    for (const name of ["steps", "edit", "files", "export", "code"]) {
+      await page.locator(`.rail-${name}`).click();
+      await settle(page, 250);
+      await fits(name);
+      await shoot(page, `narrow-${lang}-${name}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator(".rail-edit").click();
+    await settle(page, 300);
+    await fits("a wide window");
+    await shoot(page, `wide-${lang}`);
+  });
+}
+
 test("the workspace on a tablet", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await tool.open(page);
@@ -513,6 +571,69 @@ test.describe("files on their way in", () => {
     await dialog.getByRole("button", { name: "Open pasted markup" }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => tool.code(page)).toContain("#c30");
+  });
+
+  test("the sprite draws every icon as its own file does", async ({ page }) => {
+    const icon = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24">${body}</svg>`;
+    const icons: Record<string, string> = {
+      plain: icon('<path fill="#0b7a75" d="M3 3h18v18z"/>'),
+      rules: icon("<style>.a{fill:#d9480f}rect{fill:#5a7f89}</style><path class='a' d='M3 3h8v8z'/><path class='a' d='M13 13h8v8z'/><rect x='13' y='3' width='8' height='8'/><rect x='3' y='13' width='8' height='8'/>"),
+      gradient: icon('<linearGradient id="a"><stop stop-color="#0b7a75"/><stop offset="1" stop-color="#d9480f"/></linearGradient><path fill="url(#a)" d="M3 3h18v18H3z"/>'),
+      cut: icon('<clipPath id="a"><circle cx="12" cy="12" r="8"/></clipPath><path clip-path="url(#a)" fill="#0b7a75" d="M3 3h18v18H3z"/>'),
+      reuse: icon('<defs><path id="a" d="M3 3h6v6z"/></defs><use href="#a" fill="#0b7a75"/><use href="#a" x="10" y="10" fill="#d9480f"/>'),
+    };
+    await tool.open(page);
+    await tool.give(page, Object.fromEntries(Object.entries(icons).map(([name, svg]) => [`${name}.svg`, svg])));
+    await page.getByRole("switch", { name: "Use currentColor" }).uncheck();
+    const sprites: Record<string, string> = {};
+    for (const [home, label] of [["file", "As a file"], ["page", "Inside the page"]]) {
+      await page.getByRole("radio", { name: label }).check();
+      sprites[home] = (await contentOf(await tool.save(page, "Save the sprite"))).toString();
+    }
+    const found: Record<string, boolean> = {};
+    for (const home of ["file", "page"]) {
+      const rows = Object.keys(icons).map((name) => {
+        const alone = `data:image/svg+xml,${encodeURIComponent(icons[name])}`;
+        return `<p><img id="${name}-alone" src="${alone}" width="48" height="48"><svg id="${name}-used" width="48" height="48"><use href="${home === "file" ? "/check/sprite.svg" : ""}#${name}"/></svg></p>`;
+      });
+      await page.route("**/check/sprite.svg", (route) => route.fulfill({ contentType: "image/svg+xml", body: sprites.file }));
+      await page.route("**/check/page.html", (route) =>
+        route.fulfill({ contentType: "text/html", body: `<!doctype html><style>p{margin:0;height:48px}img,svg{float:left}</style><body style="margin:0;background:#fff">${home === "page" ? sprites.page : ""}${rows.join("")}` }),
+      );
+      await page.goto("/check/page.html");
+      await page.waitForTimeout(500);
+      await shoot(page, `sprite-${home}`);
+      for (const name of Object.keys(icons)) {
+        const [alone, used] = [await page.locator(`#${name}-alone`).screenshot(), await page.locator(`#${name}-used`).screenshot()];
+        found[`${name} from the ${home}`] = alone.equals(used);
+      }
+      await page.unroute("**/check/page.html");
+    }
+    expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, true])));
+  });
+
+  test("a double click means one", async ({ page }) => {
+    await tool.open(page);
+    await tool.give(page, { "one.svg": square("#111111"), "two.svg": square("#222222"), "three.svg": square("#333333") });
+    await tool.drawer(page, "Files");
+    const list = page.locator(".drawer .files li");
+    await expect(list).toHaveCount(4);
+    // The cross of the next file moves up to where the first one was.
+    await list.getByRole("button", { name: "Remove one.svg" }).dblclick();
+    await expect(list).toHaveCount(3);
+    await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+    await expect(list).toHaveCount(4);
+    let downloads = 0;
+    page.on("download", () => (downloads += 1));
+    const door = page.getByRole("button", { name: "Download all as ZIP" });
+    await door.dblclick();
+    await page.waitForTimeout(1500);
+    expect(downloads).toBe(1);
+    await door.evaluate((button) => button.removeAttribute("data-once"));
+    await door.dblclick();
+    await expect.poll(() => downloads).toBe(3);
+    await page.locator(".rail-edit").dblclick();
+    await expect(page.locator(".drawer").getByRole("heading", { name: "Edit" })).toBeVisible();
   });
 
   test("two hundred files and a name without end", async ({ page }) => {

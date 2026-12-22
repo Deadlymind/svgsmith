@@ -7,6 +7,7 @@ import { NumberField } from "@/components/parts/number-field";
 import { TextField } from "@/components/parts/text-field";
 import { type Names, readNames, writeNames } from "@/lib/svg/access";
 import { normalizeColor } from "@/lib/svg/color";
+import { hintsOf } from "@/lib/svg/optimize";
 import { changeStrokeWidth, type ColorUse, getViewBox, listColors, padViewBox, replaceColor, setViewBox, toCurrentColor, transformSvg, type Turn } from "@/lib/svg/edit";
 import { num, type ViewBox } from "@/lib/svg/parse";
 import { boundsOf, readDrawing, snapBox, sticksOut } from "@/lib/svg/drawing";
@@ -118,12 +119,12 @@ export function EditPanel({ desk, item }: Props) {
   const id = useId();
 
   /** Makes a change, and says so when it cannot be made or changes nothing. */
-  const attempt = (make: () => string, done?: string, label?: string) => {
+  const attempt = (make: () => string, done?: string, description?: string) => {
     try {
       const next = make();
       if (next === source) return void toast(t("Nothing to change."));
-      desk.edit(next, label);
-      if (done) toast.success(done, { id: "edit", action: { label: t("Undo"), onClick: desk.history.undo } });
+      desk.edit(next);
+      if (done) toast.success(done, { id: "edit", description, action: { label: t("Undo"), onClick: desk.history.undo } });
     } catch (error) {
       toast.error(messageOf(error, "That edit could not be applied."));
     }
@@ -133,7 +134,7 @@ export function EditPanel({ desk, item }: Props) {
     try {
       const drawing = readDrawing(source);
       const bounds = snapBox(await contentBounds(source), drawing && boundsOf(drawing));
-      attempt(() => setViewBox(source, bounds), t("viewBox cropped to {width} × {height}", { width: num(bounds.width), height: num(bounds.height) }));
+      attempt(() => setViewBox(source, bounds), t("viewBox cropped to {width} × {height}", { width: num(bounds.width), height: num(bounds.height) }), hintsOf(source).moving ? t("Measured at rest: look whether the animation still has room.") : undefined);
     } catch (error) {
       toast.error(messageOf(error, "The content could not be measured."));
     } finally {

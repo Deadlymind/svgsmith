@@ -192,7 +192,7 @@ export function Tool({ first }: { first: First }) {
       <Strip desk={desk} results={results} weight={weight} ready={mine} actions={actions} onOpen={pick} />
       <nav className="rail" aria-label={t("Drawers")}>
         {PANELS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" className={`rail-${id}`} aria-expanded={panel === id} aria-controls={id === "code" ? undefined : "drawer"} onClick={() => setChosen(panel === id ? null : id)}>
+          <button key={id} type="button" data-once className={`rail-${id}`} aria-expanded={panel === id} aria-controls={id === "code" ? undefined : "drawer"} onClick={() => setChosen(panel === id ? null : id)}>
             <Icon size={21} aria-hidden="true" />
             <span>{t(label)}</span>
           </button>

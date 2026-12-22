@@ -113,7 +113,7 @@ export function Strip({ desk, results, weight, ready, actions, onOpen }: Props) 
                 <span>Copy</span>
               </button>
             )}
-            <button type="button" className="button small main" aria-label={set ? t("Download all as ZIP") : t("Download SVG")} onClick={() => void actions.saveSvg()}>
+            <button type="button" data-once className="button small main" aria-label={set ? t("Download all as ZIP") : t("Download SVG")} onClick={() => void actions.saveSvg()}>
               <Download size={18} aria-hidden="true" />
               <span className="wide-only">{set ? t("Download all as ZIP") : t("Download SVG")}</span>
               <span className="narrow-only" translate="no">
