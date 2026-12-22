@@ -114,6 +114,9 @@ test("one drawing leaves as five files", async ({ page }) => {
   const section = page.locator(".outputs");
   await section.getByRole("radio", { name: "hammer" }).check();
   await expect(section.getByRole("heading", { name: "hammer.svg" })).toBeVisible();
+  await section.scrollIntoViewIfNeeded();
+  await settle(page, 400);
+  await shoot(page, "home-outputs");
   await expect(section.locator("pre").nth(1)).toContainText("Hammer");
   const press = async (name: string) => contentOf((await Promise.all([page.waitForEvent("download"), section.getByRole("button", { name }).click()]))[0]);
   expect((await press("Download SVG")).toString()).toContain("<svg");
@@ -362,6 +365,35 @@ test.describe("the workspace", () => {
     expect(wanted).toEqual([]);
   });
 
+  test("keeps an animated file moving", async ({ page }) => {
+    await tool.open(page);
+    await tool.drawer(page, "Files");
+    await page.locator(".drawer").getByRole("button", { name: /^Hammer at work/ }).click();
+    await expect(page.locator(".notice")).toContainText("This file is animated");
+    await expect(page.locator(".verdict")).toContainText("looks the same", { timeout: 20_000 });
+    await tool.drawer(page, "Steps");
+    await page.getByRole("radio", { name: "Aggressive" }).check();
+    await expect(page.locator(".drawer")).toContainText("steps are left out for this file");
+    await expect.poll(() => tool.code(page)).toMatch(/opacity="0"><animate /);
+    expect((await tool.code(page)).match(/<circle/g)).toHaveLength(3);
+    await settle(page, 300);
+    await shoot(page, "tool-animated");
+  });
+
+  test("says when a colour cannot be read, and when a part lies outside", async ({ page }) => {
+    await tool.open(page);
+    await tool.give(page, { "square.svg": square("#ff0000") });
+    await tool.drawer(page, "Edit");
+    const drawer = page.locator(".drawer");
+    await drawer.getByRole("textbox", { name: "Replace #ff0000 with" }).fill("rde");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".k-toasts")).toContainText("“rde” is not a colour");
+    await expect(drawer).not.toContainText("lies outside this window");
+    await drawer.getByLabel("Width", { exact: true }).first().fill("12,5");
+    await expect(drawer).toContainText("lies outside this window");
+    await expect.poll(() => tool.code(page)).toContain('viewBox="0 0 12.5 24"');
+  });
+
   test("names the files it leaves out", async ({ page }) => {
     await tool.open(page);
     await tool.give(page, { "good.svg": square("#0000ff"), "letter.svg": "Dear Sir or Madam" });
@@ -452,15 +484,15 @@ test("the workspace on a tablet", async ({ page }) => {
 test.describe("files on their way in", () => {
   test("a link opens the samples, and a reload keeps what was done with them", async ({ page }) => {
     await tool.open(page, "?sample=1");
-    await expect(page.locator(".family-grid li")).toHaveCount(17, { timeout: 20_000 });
+    await expect(page.locator(".family-grid li")).toHaveCount(18, { timeout: 20_000 });
     await expect(page).toHaveURL(/\/optimize\/$/);
-    await page.locator(".family-grid").getByText("anvil-badge.svg").click();
+    await page.locator(".family-grid").getByText("anvil-badge", { exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("anvil-badge.svg");
     await page.waitForTimeout(1200);
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("anvil-badge.svg");
     await tool.drawer(page, "Files");
-    await expect(page.locator(".drawer .files li")).toHaveCount(18);
+    await expect(page.locator(".drawer .files li")).toHaveCount(19);
   });
 
   test("markup can be pasted anywhere or into the dialog", async ({ page }) => {
@@ -487,8 +519,8 @@ test.describe("files on their way in", () => {
     test.setTimeout(90_000);
     const problems = watch(page);
     await tool.open(page);
-    const long = `${"the-very-long-name-of-an-icon-that-nobody-dared-to-shorten-".repeat(2)}final.svg`;
-    const files = Object.fromEntries([[long, square("#0b7a75")], ...Array.from({ length: 199 }, (_, at) => [`icon-${at}.svg`, square(`#${(at * 4099).toString(16).padStart(6, "0")}`)])]);
+    const long = `${"the-very-long-name-of-an-icon-that-nobody-dared-to-shorten-".repeat(2)}final`;
+    const files = Object.fromEntries([[`${long}.svg`, square("#0b7a75")], ...Array.from({ length: 199 }, (_, at) => [`icon-${at}.svg`, square(`#${(at * 4099).toString(16).padStart(6, "0")}`)])]);
     await tool.give(page, files);
     await expect(page.locator(".family-grid li")).toHaveCount(200, { timeout: 30_000 });
     await expect(page.locator(".weight strong")).toBeVisible();

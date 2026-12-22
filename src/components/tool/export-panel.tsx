@@ -153,6 +153,7 @@ function ImageExport({ files }: { files: Ready[] }) {
           </div>
         </div>
       )}
+      {files.some(({ result }) => result.moving) ? <p className="note">Pictures show the drawing at rest, without its animation.</p> : null}
       {tooLarge ? <p className="note bad">{t("Browsers cannot draw more than {limit} pixels per side.", { limit: amount(MAX_CANVAS_SIDE) })}</p> : null}
       <button type="button" className="button wide" disabled={busy || tooLarge} aria-busy={busy} onClick={() => void make()}>
         <Download size={18} aria-hidden="true" />
@@ -294,6 +295,7 @@ function ComponentExport({ files }: { files: Ready[] }) {
 
 const LOSSES: Record<Loss, string> = {
   text: "Text, pictures and repeated symbols were left out.",
+  motion: "The animation was left out.",
   clipping: "Clipping and masks were left out.",
   filters: "Filters were left out.",
   patterns: "Patterns were left out.",

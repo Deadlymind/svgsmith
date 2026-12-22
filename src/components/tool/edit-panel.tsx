@@ -9,7 +9,7 @@ import { type Names, readNames, writeNames } from "@/lib/svg/access";
 import { normalizeColor } from "@/lib/svg/color";
 import { changeStrokeWidth, type ColorUse, getViewBox, listColors, padViewBox, replaceColor, setViewBox, toCurrentColor, transformSvg, type Turn } from "@/lib/svg/edit";
 import { num, type ViewBox } from "@/lib/svg/parse";
-import { boundsOf, readDrawing, snapBox } from "@/lib/svg/drawing";
+import { boundsOf, readDrawing, snapBox, sticksOut } from "@/lib/svg/drawing";
 import { contentBounds } from "@/lib/svg/raster";
 import type { Desk, Item } from "./use-work";
 
@@ -31,16 +31,17 @@ function asHex(color: string): string | null {
 }
 
 /** One colour of the file. A click on the swatch opens the picker, and the drawing follows it. */
-function Colour({ use: { color, count, properties }, source, onEdit }: { use: ColorUse; source: string; onEdit: (source: string, label?: string) => void }) {
+function Colour({ use: { color, count, properties }, source, onEdit, onUndo }: { use: ColorUse; source: string; onEdit: (source: string, label?: string) => void; onUndo: () => void }) {
   const [typed, setTyped] = useState<string | null>(null);
   /** The file as it was when the picker was opened: every colour on the way replaces the first one, never another. */
   const base = useRef<{ source: string; color: string; made: string } | null>(null);
   const wrong = typed !== null && normalizeColor(typed) === null;
   const put = (value: string) => {
     const next = value.trim();
-    if (normalizeColor(next) === null || next.toLowerCase() === color.toLowerCase()) return;
+    if (!next || next.toLowerCase() === color.toLowerCase()) return;
+    if (normalizeColor(next) === null) return void toast.error(t("“{text}” is not a colour", { text: next }), { id: "edit", description: t("Try a name, #rrggbb, rgb() or hsl().") });
     onEdit(replaceColor(source, color, next));
-    toast.success(plural(count, "Replaced {color} in {count} place", "Replaced {color} in {count} places", { color }));
+    toast.success(plural(count, "Replaced {color} in {count} place", "Replaced {color} in {count} places", { color }), { id: "edit", action: { label: t("Undo"), onClick: onUndo } });
   };
   return (
     <li className="colour">
@@ -106,6 +107,10 @@ export function EditPanel({ desk, item }: Props) {
   const colours = useMemo(() => listColors(source), [source]);
   const box = useMemo(() => getViewBox(source), [source]);
   const names = useMemo(() => readNames(source), [source]);
+  const outside = useMemo(() => {
+    const drawing = readDrawing(source);
+    return drawing !== null && sticksOut(drawing.box, boundsOf(drawing));
+  }, [source]);
   const [padding, setPadding] = useState(2);
   const [how, setHow] = useState<"multiply" | "set">("multiply");
   const [factor, setFactor] = useState(1.5);
@@ -163,7 +168,7 @@ export function EditPanel({ desk, item }: Props) {
           <ul className="colours">
             {colours.map((use, index) => (
               // The colour itself cannot be the key: it changes while somebody picks another one.
-              <Colour key={index} use={use} source={source} onEdit={(next, label) => desk.edit(next, label)} />
+              <Colour key={index} use={use} source={source} onEdit={desk.edit} onUndo={desk.history.undo} />
             ))}
           </ul>
         ) : (
@@ -209,6 +214,7 @@ export function EditPanel({ desk, item }: Props) {
         ) : (
           <p className="note">This file has no viewBox and no width and height to derive one from.</p>
         )}
+        {outside ? <p className="note">Part of the drawing lies outside this window. Nobody sees it, but it stays in the file.</p> : null}
         <button type="button" className="button small" disabled={measuring} aria-busy={measuring} onClick={() => void crop()}>
           <Crop size={17} aria-hidden="true" />
           Crop to content
@@ -222,6 +228,7 @@ export function EditPanel({ desk, item }: Props) {
             type="button"
             className="button small"
             disabled={padding === 0}
+            title={padding === 0 ? t("Enter how much to add, or a negative number to take some away") : undefined}
             onClick={() =>
               attempt(
                 () => padViewBox(source, padding),

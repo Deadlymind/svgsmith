@@ -8,37 +8,6 @@ export type Question = {
 
 export const faq: { id: string; title: string; questions: Question[] }[] = [
   {
-    id: "files",
-    title: "Your files",
-    questions: [
-      {
-        id: "upload",
-        q: "Are my SVG files uploaded to a server?",
-        a: "No. Files are read, optimised and converted by your own browser. Nothing is sent to a server, stored in a database or shared with anyone. Once the page has loaded you can go offline and keep working.",
-      },
-      {
-        id: "kept",
-        q: "Are my files and settings kept?",
-        a: "Yes, in this browser and nowhere else. When you come back, your files, your edits and your settings are as you left them. “Remove all” in the Files drawer or “Clear saved work” on the privacy page deletes the files from this device.",
-      },
-      {
-        id: "untrusted",
-        q: "Is it safe to open an SVG I do not trust?",
-        a: "Yes. An SVG can contain scripts, event handlers and links to outside files. SVGSmith only ever displays a file through an image element, where browsers refuse to run scripts or load anything external, and it reads the markup with an inert parser. The \"Strip scripts and external references\" option, on by default, also removes that content from the file you download.",
-      },
-      {
-        id: "stripped",
-        q: "What exactly does \"Strip scripts and external references\" remove?",
-        a: "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.",
-      },
-      {
-        id: "free",
-        q: "Is SVGSmith really free?",
-        a: "Yes. SVGSmith is free to use with no account, no watermark, no daily limit and no cap on the number of files. There are no paid tiers and no ads.",
-      },
-    ],
-  },
-  {
     id: "optimising",
     title: "Optimising",
     questions: [
@@ -58,6 +27,11 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
         q: "Can optimising break my SVG?",
         a: "It can, which is why SVGSmith checks. After every change it renders the original and the optimised file and compares them pixel by pixel. If they differ noticeably you get a warning, and the Difference view marks the changed pixels in magenta. The usual causes are a precision that is too low for a small icon, or an aggressive plugin such as removing the viewBox.",
         proof: "rounding",
+      },
+      {
+        id: "animated",
+        q: "Do animations survive?",
+        a: "Yes. SVGO looks at the first moment of a drawing only, and would throw away whatever fades in later. For an animated file SVGSmith leaves out the steps that rebuild shapes or drop hidden ones, and tells you which. The pixel check cannot watch a film, though: it compares the drawing at rest, so look at the animation once yourself before you use the file.",
       },
       {
         id: "presets",
@@ -130,6 +104,37 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
         id: "android",
         q: "What gets lost in an Android VectorDrawable?",
         a: "The format knows paths, groups, fills, strokes, opacity and gradients. Text, bitmap images, filters, masks and patterns have no place in it. SVGSmith leaves them out and names each kind that is missing, so you find out before you build the app.",
+      },
+    ],
+  },
+  {
+    id: "files",
+    title: "Your files",
+    questions: [
+      {
+        id: "upload",
+        q: "Are my SVG files uploaded to a server?",
+        a: "No. Files are read, optimised and converted by your own browser. Nothing is sent to a server, stored in a database or shared with anyone. Once the page has loaded you can go offline and keep working.",
+      },
+      {
+        id: "kept",
+        q: "Are my files and settings kept?",
+        a: "Yes, in this browser and nowhere else. When you come back, your files, your edits and your settings are as you left them. “Remove all” in the Files drawer or “Clear saved work” on the privacy page deletes the files from this device.",
+      },
+      {
+        id: "untrusted",
+        q: "Is it safe to open an SVG I do not trust?",
+        a: "Yes. An SVG can contain scripts, event handlers and links to outside files. SVGSmith only ever displays a file through an image element, where browsers refuse to run scripts or load anything external, and it reads the markup with an inert parser. The \"Strip scripts and external references\" option, on by default, also removes that content from the file you download.",
+      },
+      {
+        id: "stripped",
+        q: "What exactly does \"Strip scripts and external references\" remove?",
+        a: "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.",
+      },
+      {
+        id: "free",
+        q: "Is SVGSmith really free?",
+        a: "Yes. SVGSmith is free to use with no account, no watermark, no daily limit and no cap on the number of files. There are no paid tiers and no ads.",
       },
     ],
   },

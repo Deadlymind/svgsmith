@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exported with Bellows Motion 2.1 -->
+<svg version="1.1" id="Scene_1" xmlns="http://www.w3.org/2000/svg" xmlns:bellows="https://bellows.example/ns/2" width="256" height="256" viewBox="0 0 64 64" bellows:fps="60">
+  <title>Hammer at work</title>
+  <metadata>
+    <bellows:timeline length="1.2" easing="ease-in" author="Night shift"/>
+  </metadata>
+  <style type="text/css">
+    /* The hammer turns around the smith's hand. */
+    .hammer { transform-origin: 62px 25px; animation: strike 1.2s ease-in infinite; }
+    @keyframes strike {
+      0%, 55%, 100% { transform: rotate(34deg); }
+      74% { transform: rotate(-10deg); }
+      80% { transform: rotate(-4deg); }
+    }
+    @media (prefers-reduced-motion: reduce) { .hammer { animation: none; } }
+  </style>
+  <g id="Anvil" bellows:layer="1">
+    <path style="fill:#10302c;fill-opacity:1;stroke:none" d="M 14.000000,36.000000 L 36.500000,36.000000 L 36.500000,40.500000 C 30.500000,40.500000 27.500000,42.750000 27.500000,46.500000 C 27.500000,49.050000 28.700000,51.000000 31.250000,52.500000 L 31.250000,56.000000 L 17.750000,56.000000 L 17.750000,52.500000 C 20.300000,51.000000 21.500000,49.050000 21.500000,45.750000 L 15.500000,45.750000 C 9.500000,45.750000 5.750000,42.750000 5.000000,38.250000 L 14.000000,38.250000 Z"/>
+    <rect id="Floor" x="4.000000" y="58.000000" width="40.000000" height="2.000000" style="fill:#0b7a75;stroke:none"/>
+  </g>
+  <g id="Hammer" class="hammer" bellows:layer="2">
+    <rect x="38.000000" y="23.000000" width="24.000000" height="4.000000" rx="2.000000" style="fill:#5a7f89;stroke:none"/>
+    <rect x="25.000000" y="20.000000" width="14.000000" height="10.000000" rx="1.500000" style="fill:#0b7a75;stroke:none"/>
+  </g>
+  <!-- Sparks are invisible until the hammer lands -->
+  <g id="Sparks" style="fill:#d9480f;stroke:none">
+    <circle cx="24.000000" cy="33.500000" r="1.400000" opacity="0">
+      <animate attributeName="opacity" values="0;0;1;0" keyTimes="0;0.73;0.75;1" dur="1.2s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="translate" values="0 0;0 0;-13 -12" keyTimes="0;0.73;1" dur="1.2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="26.000000" cy="33.000000" r="1.100000" opacity="0">
+      <animate attributeName="opacity" values="0;0;1;0" keyTimes="0;0.73;0.75;1" dur="1.2s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="translate" values="0 0;0 0;-7 -19" keyTimes="0;0.73;1" dur="1.2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="38.000000" cy="33.500000" r="1.300000" opacity="0">
+      <animate attributeName="opacity" values="0;0;1;0" keyTimes="0;0.73;0.75;1" dur="1.2s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="translate" values="0 0;0 0;12 5" keyTimes="0;0.73;1" dur="1.2s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+</svg>

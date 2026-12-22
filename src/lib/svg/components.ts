@@ -1,5 +1,5 @@
 /** Turns a file into the source of a React, Vue or Svelte component. */
-import { normalizeColor } from "./color";
+import { cssToCurrent, normalizeColor } from "./color";
 import { get, giveViewBox, readTree, set, walk, type XmlElement } from "./tree";
 
 export type Framework = "react" | "vue" | "svelte";
@@ -32,14 +32,13 @@ const nameOf = (text: string): string => (/^[A-Z][A-Za-z0-9]*$/.test(text) ? tex
 export const componentFile = (options: ComponentOptions, framework: Framework): string =>
   `${nameOf(options.name)}.${framework === "react" ? (options.typescript ? "tsx" : "jsx") : framework}`;
 
-const PAINT = /(^|;)(\s*(?:fill|stroke)\s*:\s*)([^;]+)/gi;
-
 /** Colours that belong to the picture follow the text. A mask's white says how much shows, so it stays. */
 function followText(element: XmlElement): void {
   if (element.name === "mask") return;
   for (const name of ["fill", "stroke"]) if (normalizeColor(get(element, name) ?? "")) set(element, name, "currentColor");
   const style = get(element, "style");
-  if (style) set(element, "style", style.replace(PAINT, (whole, lead: string, property: string, value: string) => (normalizeColor(value) ? `${lead}${property}currentColor` : whole)));
+  if (style) set(element, "style", cssToCurrent(style));
+  if (element.name === "style") element.children = element.children.map((child) => (typeof child === "string" ? cssToCurrent(child) : child));
   for (const child of element.children) if (typeof child !== "string") followText(child);
 }
 

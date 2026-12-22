@@ -1,6 +1,6 @@
 /** Many files as one sheet of <symbol>s, each of them ready for a <use>. */
-import { normalizeColor } from "./color";
-import { applyChanges, attribute, type Change, changeAttribute, encodeAttribute, inside, localName, type Markup, readMarkup } from "./markup";
+import { cssToCurrent, normalizeColor } from "./color";
+import { applyChanges, attribute, type Change, changeAttribute, encodeAttribute, inside, localName, type Markup, readMarkup, type Tag } from "./markup";
 import { num, parseLength, parseViewBox } from "./parse";
 
 export type SpriteFile = { name: string; svg: string };
@@ -34,13 +34,20 @@ export function symbolId(name: string, prefix = ""): string {
 
 const PRESENTATION = /^(?:fill|stroke|color|opacity|font|text-anchor|clip-rule|paint-order|vector-effect|visibility|letter-spacing|word-spacing|style|class|role$|aria-|preserveAspectRatio$|xml:space$)/;
 
+/** Rules for "path" or "g" would reach into every symbol of the sheet. They stay in their own. */
+const atHome = (selector: string, own: string): string =>
+  /^\s*@/.test(selector)
+    ? selector
+    : selector.replace(/[^,]+/g, (one) => one.replace(/^(\s*)([\s\S]*?)(\s*)$/, (whole, before: string, plain: string, after: string) => (!plain || /[.#]|^(?:from|to|[\d.]+%)$/.test(plain) ? whole : `${before}#${own}${/^(?:svg|:root)$/.test(plain) ? "" : ` ${plain}`}${after}`)));
+
+const inMask = (tag: Tag | null): boolean => tag !== null && (localName(tag) === "mask" || inMask(tag.parent));
+
 /** Gives ids and class names a home of their own, so that those of two files never meet. */
-function rename(markup: Markup, own: string): Change[] {
+function rename(markup: Markup, own: string, currentColor: boolean): Change[] {
   const ids = new Set(markup.tags.flatMap((tag) => attribute(tag, "id") ?? []));
   const styles = markup.tags.filter((tag) => localName(tag) === "style");
   const css = styles.map((tag) => inside(markup.source, tag)).join("\n");
   const classes = new Set([...css.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map(([, name]) => name));
-  if (!ids.size && !classes.size) return [];
   const id = (name: string) => (ids.has(name) ? `${own}-${name}` : name);
   const links = (text: string) => text.replace(/url\(\s*(["']?)#([^"')]+)\1\s*\)/g, (_, quote: string, name: string) => `url(${quote}#${id(name)}${quote})`);
   const changes: Change[] = [];
@@ -52,13 +59,18 @@ function rename(markup: Markup, own: string): Change[] {
       else if (one.name === "class") next = one.value.split(/\s+/).map((name) => (classes.has(name) ? `${own}-${name}` : name)).join(" ");
       else if (one.name === "begin" || one.name === "end") next = one.value.replace(/([\w-]+)(?=\.\w)/g, (name) => id(name));
       else if (/^aria-(?:labelledby|describedby)$/.test(one.name)) next = one.value.split(/\s+/).map(id).join(" ");
+      // The white of a mask says how much shows. It is not a colour of the picture.
+      if (currentColor && !inMask(tag)) {
+        if (one.name === "style") next = cssToCurrent(next);
+        else if ((one.name === "fill" || one.name === "stroke") && normalizeColor(one.value)) next = "currentColor";
+      }
       if (next !== one.value) changes.push(...changeAttribute(tag, one.name, next));
     }
   }
   for (const tag of styles) {
     const text = inside(markup.source, tag);
     // Only names in selectors, which end where a block begins.
-    const next = links(text).replace(/[^{}]+(?=\{)/g, (selector) => selector.replace(/\.(-?[_a-zA-Z][\w-]*)/g, (whole, name: string) => (classes.has(name) ? `.${own}-${name}` : whole)).replace(/#(-?[_a-zA-Z][\w-]*)/g, (_, name: string) => `#${id(name)}`));
+    const next = (currentColor ? cssToCurrent : String)(links(text)).replace(/[^{}]+(?=\{)/g, (selector) => atHome(selector, own).replace(/\.(-?[_a-zA-Z][\w-]*)/g, (whole, name: string) => (classes.has(name) ? `.${own}-${name}` : whole)).replace(/#(-?[_a-zA-Z][\w-]*)/g, (whole, name: string) => (name === own ? whole : `#${id(name)}`)));
     changes.push({ from: tag.open, to: tag.open + text.length, text: next });
   }
   return changes;
@@ -82,12 +94,7 @@ export function toSprite(files: readonly SpriteFile[], { prefix, currentColor }:
     for (let count = 2; taken.has(id); count += 1) id = `${base}-${count}`;
     taken.add(id);
 
-    const changes = rename(markup, id);
-    if (currentColor) {
-      for (const tag of markup.tags) {
-        for (const paint of ["fill", "stroke"]) if (normalizeColor(attribute(tag, paint) ?? "")) changes.push(...changeAttribute(tag, paint, "currentColor"));
-      }
-    }
+    const changes = rename(markup, id, currentColor);
     const ready = changes.length ? readMarkup(applyChanges(svg, changes)) : markup;
     if (!ready) {
       skipped.push(name);

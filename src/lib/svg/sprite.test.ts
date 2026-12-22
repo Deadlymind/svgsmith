@@ -28,6 +28,16 @@ describe("toSprite", () => {
     const file = [{ name: "a.svg", svg: icon('<path fill="#f00" stroke="none" d="M1 1h2"/>') }];
     expect(toSprite(file, options).svg).toContain('fill="#f00"');
     expect(toSprite(file, { ...options, currentColor: true }).svg).toContain('fill="currentColor" stroke="none"');
+    const styled = [{ name: "a.svg", svg: icon('<style>.a{fill:none;stroke:#f00!important}</style><path class="a" style="stop-color:#f00;fill:#0f0" d="M1 1h2"/><mask id="m"><path fill="#fff" d="M0 0h9"/></mask>') }];
+    const { svg } = toSprite(styled, { ...options, currentColor: true });
+    expect(svg).toContain(".a-a{fill:none;stroke:currentColor!important}");
+    expect(svg).toContain('style="stop-color:#f00;fill:currentColor"');
+    expect(svg).toContain('<mask id="a-m"><path fill="#fff"');
+  });
+
+  it("keeps rules for the names of elements inside their own symbol", () => {
+    const { svg } = toSprite([{ name: "x.svg", svg: icon('<style>path, g > circle{fill:red}svg{color:red}.b path{fill:blue}@media print{path{fill:none}}@keyframes k{from{r:1}50%{r:2}}</style><path d="M1 1h2"/>') }], options);
+    expect(svg).toContain("<style>#x path, #x g > circle{fill:red}#x{color:red}.x-b path{fill:blue}@media print{#x path{fill:none}}@keyframes k{from{r:1}50%{r:2}}</style>");
   });
 
   it("draws every symbol through the <use> it tells people to write", () => {

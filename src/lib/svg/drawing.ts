@@ -2,7 +2,8 @@
  * The shapes of a file as something to take hold of: their points and handles in the coordinates of the
  * drawing, and a way to write a change back that leaves the rest of the text alone.
  */
-import { applyChanges, attribute, type Change, changeAttribute, closing, inherited, localName, type Markup, property, readMarkup, type Tag } from "./markup";
+import { lookOf } from "./css";
+import { applyChanges, attribute, type Change, changeAttribute, closing, declared, inherited, localName, type Markup, property, readMarkup, type Tag } from "./markup";
 import { apply, IDENTITY, invert, type Matrix, multiply, parseTransform, type Point, scaleOf } from "./matrix";
 import { num, parseLength, parseViewBox, type ViewBox } from "./parse";
 import { decimalsOf, type Outline, outlines, parsePath, printPath, type Segment, toCubics } from "./path";
@@ -47,6 +48,12 @@ const OPAQUE = new Set(["text", "image", "use", "foreignObject", "switch"]);
 
 /** Attributes that say where a basic shape stands. */
 const GEOMETRY = ["x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "x1", "y1", "x2", "y2", "points", "pathLength"];
+
+/** Ways of CSS to put an element somewhere else, each with rules of its own. Better not to touch these than to be wrong about them. */
+const MOVES = ["transform", "translate", "rotate", "scale", "offset-path", "d"];
+const byCss = (tag: Tag, names: readonly string[]): boolean => names.some((name) => tag.look?.has(name) || declared(attribute(tag, "style"), name) !== null);
+/** Turning around another point than the corner of the drawing is something this app does not follow. */
+const turnsAround = (tag: Tag): boolean => attribute(tag, "transform") !== null && property(tag, "transform-origin") !== null;
 
 const number = (tag: Tag, name: string, fallback = 0): number | null => {
   const value = attribute(tag, name)?.trim();
@@ -155,8 +162,7 @@ export function readDrawing(source: string): Drawing | null {
       return;
     }
     const own = tag === markup.root ? IDENTITY : name === "svg" ? viewport(tag, box) : parseTransform(attribute(tag, "transform"));
-    // A transformation written in CSS has rules of its own. Better not to touch these than to be wrong about them.
-    if (!own || /(?:^|;)\s*(?:transform|d)\s*:/.test(attribute(tag, "style") ?? "")) {
+    if (!own || turnsAround(tag) || byCss(tag, MOVES) || (SHAPES.has(name) && byCss(tag, GEOMETRY))) {
       drawing.skipped += 1;
       return;
     }
@@ -221,10 +227,27 @@ export function toShape(shape: DrawnShape, x: number, y: number): Point | null {
   return back && apply(back, x, y);
 }
 
+/**
+ * The look an element would lose, or take on, by becoming a path: rules for "rect" no longer reach it, rules for
+ * "path" suddenly do. What it had before is written into the element.
+ */
+function keepLook({ rules }: Markup, tag: Tag): string {
+  if (!rules) return "";
+  const after = lookOf(rules, tag, "path");
+  const properties = new Set([...(tag.look?.keys() ?? []), ...(after?.keys() ?? [])]);
+  return [...properties]
+    .filter((name) => tag.look?.get(name)?.value !== after?.get(name)?.value && declared(attribute(tag, "style"), name) === null)
+    .map((name) => `${name}:${tag.look?.get(name)?.value ?? attribute(tag, name) ?? "unset"}`)
+    .join(";");
+}
+
 /** The changes that turn a rectangle, circle and so on into a path with these data. */
-function asPath(source: string, tag: Tag, d: string): Change[] {
+function asPath(markup: Markup, tag: Tag, d: string): Change[] {
+  const { source } = markup;
   const prefix = tag.name.slice(0, tag.name.indexOf(":") + 1);
   const changes: Change[] = [{ from: tag.start + 1, to: tag.start + 1 + tag.name.length, text: `${prefix}path d="${d}"` }];
+  const look = keepLook(markup, tag);
+  if (look) changes.push(...changeAttribute(tag, "style", [attribute(tag, "style")?.trim().replace(/;$/, ""), look].filter(Boolean).join(";")));
   for (const name of GEOMETRY) changes.push(...changeAttribute(tag, name, null));
   if (!tag.empty) {
     const end = closing(source, tag);
@@ -252,7 +275,7 @@ export function writeShape(drawing: Drawing, shape: DrawnShape, segments: readon
     const exact = Math.max(digits, decimalsOf(attribute(tag, "points") ?? ""));
     return applyChanges(source, changeAttribute(tag, "points", corners.map((one) => `${num(one.x, exact)},${num(one.y, exact)}`).join(" ")));
   }
-  return applyChanges(source, asPath(source, tag, printPath(segments, Math.max(digits, 3))));
+  return applyChanges(source, asPath(drawing.markup, tag, printPath(segments, Math.max(digits, 3))));
 }
 
 /** Moves a circle or an ellipse, or changes its radius. Nothing but the numbers concerned is written anew. */
@@ -348,4 +371,11 @@ export function boundsOf(drawing: Drawing): ViewBox | null {
     }
   }
   return right >= left ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+}
+
+/** Whether something reaches over the edge of the viewBox by more than a hair, and is cut off there. */
+export function sticksOut(box: ViewBox, bounds: ViewBox | null): boolean {
+  if (!bounds) return false;
+  const hair = Math.max(box.width, box.height) / 200;
+  return bounds.x < box.x - hair || bounds.y < box.y - hair || bounds.x + bounds.width > box.x + box.width + hair || bounds.y + bounds.height > box.y + box.height + hair;
 }

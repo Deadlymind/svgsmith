@@ -291,7 +291,7 @@ export function Board(props: Props) {
           <button type="button" className="icon-button" aria-label={t("Zoom in")} title={t("Zoom in")} onClick={zoom.in}>
             <Plus size={18} aria-hidden="true" />
           </button>
-          <button type="button" className="icon-button" aria-label={t("Fit to view")} title={t("Fit to view")} disabled={view.zoom === null && !view.x && !view.y} onClick={zoom.fit}>
+          <button type="button" className="icon-button" aria-label={t("Fit to view")} title={view.zoom === null && !view.x && !view.y ? t("The whole drawing is in view") : t("Fit to view")} disabled={view.zoom === null && !view.x && !view.y} onClick={zoom.fit}>
             <Maximize size={17} aria-hidden="true" />
           </button>
         </div>

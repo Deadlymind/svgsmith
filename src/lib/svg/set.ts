@@ -3,7 +3,7 @@
  * one that is different, and can bring it into line.
  */
 import { normalizeColor } from "./color";
-import { boundsOf, type Drawing, readDrawing } from "./drawing";
+import { boundsOf, type Drawing, readDrawing, sticksOut } from "./drawing";
 import { applyChanges, attribute, type Change, changeAttribute, declared, inherited, localName, property, type Tag } from "./markup";
 import { scaleOf } from "./matrix";
 import { num, parseLength, type ViewBox } from "./parse";
@@ -66,7 +66,6 @@ function readFile({ id, svg }: SetFile, measured?: ViewBox): Reading | null {
     if (stroke) ends.add(`${inherited(tag, "stroke-linecap") ?? "butt"} ${inherited(tag, "stroke-linejoin") ?? "miter"}`);
   }
   const bounds = measured ?? boundsOf(drawing);
-  const slack = Math.max(box.width, box.height) * 0.005;
   return {
     id,
     drawing,
@@ -75,7 +74,7 @@ function readFile({ id, svg }: SetFile, measured?: ViewBox): Reading | null {
     ends: [...ends],
     colours: [...colours],
     size: bounds && Math.max(bounds.width, bounds.height) / Math.max(box.width, box.height),
-    over: bounds !== null && (bounds.x < box.x - slack || bounds.y < box.y - slack || bounds.x + bounds.width > box.x + box.width + slack || bounds.y + bounds.height > box.y + box.height + slack),
+    over: sticksOut(box, bounds),
   };
 }
 
@@ -148,9 +147,11 @@ function speaker(tag: Tag, name: string): Tag | null {
   return null;
 }
 
-/** Sets a property where it is written now, in the style="…" or as an attribute. */
+/** Sets a property where it is written now: in the style="…", or as an attribute. Against a rule of the file only a style wins. */
 function say(tag: Tag, name: string, value: string): Change[] {
   const style = attribute(tag, "style");
+  const rule = tag.look?.get(name);
+  if (declared(style, name) === null && rule) return changeAttribute(tag, "style", [style?.trim().replace(/;$/, ""), `${name}:${value}${rule.important ? "!important" : ""}`].filter(Boolean).join(";"));
   if (declared(style, name) === null) return changeAttribute(tag, name, value);
   return changeAttribute(tag, "style", (style ?? "").replace(new RegExp(`(^|;)(\\s*${name}\\s*:\\s*)[^;]*`, "i"), (_, lead: string, before: string) => `${lead}${before}${value}`));
 }

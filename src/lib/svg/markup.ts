@@ -3,6 +3,7 @@
  * the text. It works the same in a worker, in a test and while the site is built, and because it knows the
  * positions, one number of a file can be changed without touching the rest of it.
  */
+import { type Look, lookOf, plainCss, readRules, type Rules } from "./css";
 
 export type Attribute = {
   name: string;
@@ -29,9 +30,11 @@ export type Tag = {
   end: number;
   /** Written as <path/>, without an end tag. */
   empty: boolean;
+  /** What the rules in the <style> of the file say about it. */
+  look: Look | null;
 };
 
-export type Markup = { source: string; tags: Tag[]; root: Tag };
+export type Markup = { source: string; tags: Tag[]; root: Tag; rules: Rules | null };
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
@@ -91,7 +94,7 @@ export function readMarkup(source: string): Markup | null {
       current.end = at;
       current = current.parent;
     } else {
-      const tag: Tag = { index: tags.length, name: "", attributes: [], parent: current, children: [], start: at, open: 0, end: 0, empty: false };
+      const tag: Tag = { index: tags.length, name: "", attributes: [], parent: current, children: [], start: at, open: 0, end: 0, empty: false, look: null };
       let i = at + 1;
       while (i < length && !SPACE.test(source[i]) && source[i] !== ">" && source[i] !== "/") i += 1;
       tag.name = source.slice(at + 1, i);
@@ -135,7 +138,12 @@ export function readMarkup(source: string): Markup | null {
     }
     if (at < 0) return null;
   }
-  return root && !current ? { source, tags, root } : null;
+  if (!root || current) return null;
+  const styles = tags.filter((tag) => localName(tag) === "style" && !tag.empty && /^\s*(?:all|screen)?\s*$/i.test(attribute(tag, "media") ?? ""));
+  const css = styles.map((tag) => plainCss(inside(source, tag), (text) => decodeEntities(text, entities))).join("\n");
+  const rules = css.includes("{") ? readRules(css) : null;
+  if (rules) for (const tag of tags) tag.look = lookOf(rules, tag);
+  return { source, tags, root, rules };
 }
 
 /** The part of a name behind its prefix: "svg:path" is a path. */
@@ -154,14 +162,18 @@ export function declared(style: string | null, property: string): string | null 
   return found;
 }
 
-/** A presentation property of one element. style="…" wins over the attribute, as in a browser. */
-export const property = (tag: Tag, name: string): string | null => declared(attribute(tag, "style"), name) ?? attribute(tag, name)?.trim() ?? null;
+/** A presentation property of one element. style="…" wins over the rules of the file, and these over the attribute, as in a browser. */
+export function property(tag: Tag, name: string): string | null {
+  const rule = tag.look?.get(name);
+  if (rule?.important) return rule.value;
+  return declared(attribute(tag, "style"), name) ?? rule?.value ?? attribute(tag, name)?.trim() ?? null;
+}
 
 /** The same with everything it inherits from the elements around it. */
 export function inherited(tag: Tag, name: string): string | null {
   for (let one: Tag | null = tag; one; one = one.parent) {
     const value = property(one, name);
-    if (value !== null && value !== "" && value !== "inherit") return value;
+    if (value !== null && value !== "" && value !== "inherit" && value !== "unset") return value;
   }
   return null;
 }

@@ -41,6 +41,7 @@ export const SAMPLES: Sample[] = [
   { id: "rhinoceros", label: "Rhinoceros", hint: "Riveted plates, exported by a wasteful drawing program", from: RHINOCEROS },
   { id: "smithy", label: "Smithy icons", hint: "A set of twelve in which four do not match", from: SMITHY.map(({ name, svg }) => ({ name, text: svg })) },
   { id: "forge", label: "Forge at night", hint: "Illustration with gradients and a few hundred shapes", from: "/samples/forge-at-night.svg" },
+  { id: "hammer", label: "Hammer at work", hint: "Animated, with sparks that are invisible at first", from: "/samples/hammer-at-work.svg" },
   { id: "badge", label: "Anvil badge", hint: "Logo exported from an editor: metadata, IDs, long decimals", from: "/samples/anvil-badge.svg" },
   { id: "pen", label: "Pen tool icon", hint: "24 px stroke icon styled with CSS classes", from: "/samples/pen-tool-icon.svg" },
   { id: "untrusted", label: "Untrusted example", hint: "Carries a script, event handlers and remote references", from: [{ name: "untrusted-example.svg", text: UNSAFE_MARKUP }] },

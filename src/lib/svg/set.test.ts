@@ -76,4 +76,14 @@ describe("matchFile", () => {
     expect(matchFile(good[0], report.common, ["box", "colours"])).toBe(good[0]);
     expect(TRAITS).toHaveLength(5);
   });
+
+  it("reads and corrects files that keep their lines and colours in a style sheet", () => {
+    // This is how Illustrator writes an icon.
+    const styled = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><style>.cls-1{fill:none;stroke:#f00;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.5px;}</style></defs><path class="cls-1" d="M3 3h18v18"/></svg>';
+    const report = checkSet(files([...good, styled]));
+    expect(report?.findings.map(({ trait, is }) => `${trait} ${is}`)).toEqual(["stroke 1.5", "colours #ff0000"]);
+    if (!report) return;
+    const matched = matchFile(styled, report.common, TRAITS);
+    expect(checkSet(files([...good, matched]))?.findings).toEqual([]);
+  });
 });

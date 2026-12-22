@@ -29,6 +29,15 @@ const MAX_CANVAS_AREA = 16384 * 16384;
 
 type Prepared = { svg: string; width: number; height: number };
 
+/** Takes every animation out. Otherwise a picture would depend on the moment it was taken. */
+function holdStill(doc: Document, root: SVGSVGElement): void {
+  for (const one of root.querySelectorAll("animate, animateTransform, animateMotion, animateColor, set")) one.remove();
+  if (!/\b(?:animation|transition)\b/.test(root.textContent ?? "") && !root.querySelector('[style*="animation"], [style*="transition"]')) return;
+  const style = doc.createElementNS(root.namespaceURI, "style");
+  style.textContent = "*{animation:none!important;transition:none!important}";
+  root.append(style);
+}
+
 /**
  * Gives the root element explicit pixel dimensions. Without them browsers disagree about the
  * size of the image (and Firefox refuses to draw it to a canvas at all).
@@ -39,6 +48,7 @@ function prepare(svg: string): Prepared {
   const { width, height } = readDimensions(parsed.root);
   parsed.root.setAttribute("width", num(width));
   parsed.root.setAttribute("height", num(height));
+  holdStill(parsed.doc, parsed.root);
   return { svg: serializeSvg(parsed.doc), width, height };
 }
 
@@ -190,6 +200,7 @@ async function scanBounds(svg: string, area: ViewBox, side: number): Promise<{ b
   parsed.root.setAttribute("preserveAspectRatio", "none");
   parsed.root.removeAttribute("x");
   parsed.root.removeAttribute("y");
+  holdStill(parsed.doc, parsed.root);
   const image = await loadImage(svgDataUri(serializeSvg(parsed.doc)));
   const canvas = document.createElement("canvas");
   canvas.width = width;

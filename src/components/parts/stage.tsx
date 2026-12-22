@@ -34,7 +34,7 @@ type Props = {
 /** The drawing on the film, with points that can be dragged, chosen with a tap, or walked through with the keyboard. */
 export function Stage({ svg, alt, box, points, showPoints, diff, step, onTouch = () => undefined }: Props) {
   const area = useRef<HTMLDivElement>(null);
-  const press = useRef<{ id: number; x: number; y: number; grip: Grip; begun: boolean } | null>(null);
+  const press = useRef<{ id: number; x: number; y: number; from: { x: number; y: number }; grip: Grip; begun: boolean } | null>(null);
   const [near, setNear] = useState<Grip | null>(null);
   const marks = useGlide(showPoints ? points.marks : none, !points.moving);
   const { seen, moving } = points;
@@ -52,7 +52,7 @@ export function Stage({ svg, alt, box, points, showPoints, diff, step, onTouch =
     if (event.pointerType !== "mouse" && !(event.target as Element).closest(".ring")) return;
     if (!grip) return;
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, grip, begun: false };
+    press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: { x, y }, grip, begun: false };
     points.hold(grip);
   };
   const move = (event: PointerEvent) => {
@@ -61,8 +61,9 @@ export function Stage({ svg, alt, box, points, showPoints, diff, step, onTouch =
     if (now?.id === event.pointerId) {
       if (!now.begun && Math.hypot(event.clientX - now.x, event.clientY - now.y) > slack) {
         now.begun = true;
-        points.begin(now.grip, x, y);
-      } else if (now.begun) points.drag(x, y, { free: event.altKey, straight: event.shiftKey });
+        points.begin(now.grip, now.from.x, now.from.y);
+      }
+      if (now.begun) points.drag(x, y, { free: event.altKey, straight: event.shiftKey });
       return;
     }
     if (event.pointerType !== "mouse") return;

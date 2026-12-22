@@ -10,7 +10,10 @@
 }
 .faq-side h1 {
   font-size: clamp(36px, 4.2vw, 64px);
-  overflow-wrap: break-word;
+  /* "Datenschutzerklärung" on a phone */
+  hyphens: auto;
+  hyphenate-limit-chars: 13 5 5;
+  overflow-wrap: anywhere;
 }
 .faq-side nav {
   position: sticky;

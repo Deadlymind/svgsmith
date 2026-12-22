@@ -1,20 +1,19 @@
 /** One file through the whole pipeline: read, strip what is unsafe, optimise in a worker, weigh. */
-import type { Sizes, Step } from "./optimize";
+import type { Run, Sizes } from "./optimize";
 import { type Dimensions, parseSvg, readDimensions } from "./parse";
 import type { Settings } from "./plugins";
 import { EMPTY_REPORT, type SanitizeReport, sanitizeSvg } from "./sanitize";
 import type { Job, Reply } from "./worker";
 
 type About = { source: string; settings: Settings };
-export type Result = About & {
-  status: "ok";
-  output: string;
-  steps: Step[];
-  removed: SanitizeReport;
-  before: Sizes;
-  after: Sizes;
-  dimensions: Dimensions;
-};
+export type Result = About &
+  Run & {
+    status: "ok";
+    removed: SanitizeReport;
+    before: Sizes;
+    after: Sizes;
+    dimensions: Dimensions;
+  };
 export type Failure = About & {
   status: "error";
   /** Where the problem is: in the markup itself, or raised by the optimiser. */
@@ -100,8 +99,8 @@ export function createEngine(): Engine {
       });
       if (!reply) return null;
       if (!reply.ok) return { ...about, status: "error", stage: "optimize", message: reply.message, bytes: reply.before.raw };
-      const { output, steps, before, after } = reply;
-      return { ...about, status: "ok", output, steps, removed, before, after, dimensions };
+      const { output, steps, left, moving, before, after } = reply;
+      return { ...about, status: "ok", output, steps, left, moving, removed, before, after, dimensions };
     },
   };
 }

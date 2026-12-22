@@ -63,6 +63,30 @@ describe("what a file tells about itself", () => {
     expect(run(optimize, hover, balanced()).output).toContain('class="a"');
   });
 
+  it("keeps shapes that a rule names by their element", () => {
+    const source = '<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:red}ellipse{fill:#00f}</style><rect width="6" height="6"/><rect x="9" width="6" height="6"/><ellipse cx="5" cy="15" rx="3" ry="3"/><ellipse cx="15" cy="15" rx="3" ry="3"/></svg>';
+    const { output, left } = run(optimize, source, balanced());
+    expect(output).toContain("rect{fill:red}ellipse{fill:#00f}");
+    expect([output.match(/<rect/g)?.length, output.match(/<ellipse/g)?.length]).toEqual([2, 2]);
+    expect(left).toEqual(["convertShapeToPath", "convertEllipseToCircle"]);
+    expect(run(optimize, source.replace("rect{", ".rect{").replace("ellipse{", "g,.path{"), balanced()).left).toEqual([]);
+  });
+
+  it("does not stop an animation", () => {
+    const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${body}</svg>`;
+    const out = (body: string) => run(optimize, svg(body), balanced());
+    // Invisible at the first moment, and the second bar has no height yet.
+    expect(out('<circle cx="4" cy="12" r="3" opacity="0"><animate attributeName="opacity" values="0;1;0" dur="1s"/></circle>').output).toContain('<circle cx="4" cy="12" r="3" opacity="0"><animate');
+    expect(out('<rect x="2" y="6" width="4" height="0"><animate attributeName="height" values="0;12" dur="1s"/></rect>').output).toContain('<rect width="4" height="0"');
+    const css = out('<style>.d{opacity:0;animation:in 1s infinite}@keyframes in{to{opacity:1}}</style><circle class="d" cx="4" cy="12" r="3"/><circle class="d" cx="12" cy="12" r="3"/>');
+    expect(css.output.match(/<circle/g)).toHaveLength(2);
+    expect(css.moving).toBe(true);
+    // Both ends of a changing outline keep the same commands.
+    const morph = 'd="M 2 2 L 10 2 L 10 10 Z"';
+    expect(out(`<path ${morph}><animate attributeName="d" to="M 4 4 L 12 2 L 10 10 Z" dur="1s"/></path>`).output).toContain(morph);
+    expect(out('<path d="M 2 2 L 10 2"/>')).toMatchObject({ moving: false, left: [] });
+  });
+
   it("does not round opacity or lose links", () => {
     const source = '<svg xmlns="http://www.w3.org/2000/svg"><a href="https://a.example/"><path opacity=".4" stroke-width="1.25" stroke="red" d="M1.4 1.4h7.3"/></a></svg>';
     const { output } = run(optimize, source, balanced({ precision: 0 }));

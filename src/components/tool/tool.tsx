@@ -49,6 +49,8 @@ function tell({ tooLarge, notSvg, failed }: Read): void {
   if (failed.length) toast.error(t("Those files could not be read."), { description: names(failed) });
 }
 
+const none: string[] = [];
+
 /** Steps of several files, added up. */
 function together(ready: readonly Ready[]): Step[] {
   const sums = new Map<string, number>();
@@ -202,7 +204,7 @@ export function Tool({ first }: { first: First }) {
             <X size={19} aria-hidden="true" />
           </button>
           {panel === "steps" ? (
-            <StepsPanel key={item ? "one" : "all"} desk={desk} steps={item ? (last?.steps ?? []) : together(ready)} of={item ? item.id : `all ${items.length}`} weight={weight?.after ?? 0} sources={mine.map(({ result }) => result.source)} />
+            <StepsPanel key={item ? "one" : "all"} desk={desk} steps={item ? (last?.steps ?? []) : together(ready)} left={item ? (last?.left ?? none) : none} of={item ? item.id : `all ${items.length}`} weight={weight?.after ?? 0} sources={mine.map(({ result }) => result.source)} />
           ) : panel === "edit" ? (
             item ? (
               <EditPanel key={item.id} desk={desk} item={item} />

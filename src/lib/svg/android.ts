@@ -4,6 +4,7 @@ import { readDrawing } from "./drawing";
 import { attribute, inherited, localName, property, type Tag } from "./markup";
 import { apply, type Matrix, multiply, parseTransform } from "./matrix";
 import { num, parseLength } from "./parse";
+import { hintsOf } from "./optimize";
 import { toCubics } from "./path";
 
 export type AndroidResult = {
@@ -11,7 +12,7 @@ export type AndroidResult = {
   /** What Android's format has no place for. Each one is a name from LOSSES. */
   lost: Loss[];
 };
-export type Loss = "text" | "clipping" | "filters" | "patterns" | "dashes" | "colours" | "nothing";
+export type Loss = "text" | "motion" | "clipping" | "filters" | "patterns" | "dashes" | "colours" | "nothing";
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
@@ -57,6 +58,7 @@ export function toVectorDrawable(source: string, digits = 3): AndroidResult {
   const { markup, box, shapes } = drawing;
   const lost = new Set<Loss>();
   if (drawing.skipped) lost.add("text");
+  if (hintsOf(source).moving) lost.add("motion");
   const byId = new Map(markup.tags.flatMap((tag) => (attribute(tag, "id") ? [[attribute(tag, "id") as string, tag] as const] : [])));
 
   const follow = (tag: Tag): Tag[] => {

@@ -170,7 +170,7 @@ export function Hero({ sample, start }: { sample: Rhinoceros; start: number }) {
           </p>
           {untouched && !work.canUndo ? null : (
             <span className="hero-back">
-              <button type="button" className="icon-button" aria-label={t("Undo")} title={t("Undo")} disabled={!work.canUndo} onClick={work.undo}>
+              <button type="button" className="icon-button" aria-label={t("Undo")} title={work.canUndo ? t("Undo") : t("Nothing to undo")} disabled={!work.canUndo} onClick={work.undo}>
                 <Undo2 size={20} aria-hidden="true" />
               </button>
               <button type="button" className="icon-button" aria-label={t("Reset to original")} title={t("Reset to original")} disabled={untouched} onClick={() => work.set(sample.source)}>

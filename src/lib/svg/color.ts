@@ -39,3 +39,7 @@ export function normalizeColor(value: string): string | null {
   probe.fillStyle = raw;
   return probe.fillStyle === first ? simple(first) : null;
 }
+
+/** Every fill and stroke with a colour of its own, in a style="…" or in a style sheet, takes that of the text. */
+export const cssToCurrent = (css: string): string =>
+  css.replace(/(^|[;{])(\s*(?:fill|stroke)\s*:\s*)([^;}!]+)/gi, (whole, lead: string, property: string, value: string) => (normalizeColor(value.trim()) ? `${lead}${property}currentColor` : whole));

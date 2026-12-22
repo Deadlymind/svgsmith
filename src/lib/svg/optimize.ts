@@ -1,6 +1,6 @@
 import { gzipSync } from "fflate";
 import type { Config, PluginConfig } from "svgo/browser";
-import { attribute, readMarkup } from "./markup";
+import { attribute, inside, localName, readMarkup } from "./markup";
 import { PLUGINS, type Settings } from "./plugins";
 
 /** What is needed of SVGO. The browser gets it in a worker, the tests and the build import it themselves. */
@@ -72,9 +72,34 @@ export type Hints = {
   editors: string[];
   /** The file has rules for hover or for screen sizes. They would lose against styles moved into the elements. */
   conditional: boolean;
+  /** The drawing is animated. */
+  moving: boolean;
+  /** The outline itself is animated: both versions of it need the same commands. */
+  morphing: boolean;
+  /** Rules in the style sheet reach shapes by the name of their element, as in "rect { … }". */
+  named: boolean;
 };
 
-const NO_HINTS: Hints = { keepIds: [], editors: [], conditional: false };
+const NO_HINTS: Hints = { keepIds: [], editors: [], conditional: false, moving: false, morphing: false, named: false };
+const ANIMATIONS = new Set(["animate", "animateTransform", "animateMotion", "animateColor", "set"]);
+/**
+ * SVGO looks at the first moment of a drawing only. These steps throw away what fades in later, join shapes that move
+ * on their own, or turn a bar into a path that no longer has a height to grow.
+ */
+const STILL_ONLY = [
+  "convertShapeToPath",
+  "convertEllipseToCircle",
+  "mergePaths",
+  "collapseGroups",
+  "moveElemsAttrsToGroup",
+  "moveGroupAttrsToElems",
+  "removeHiddenElems",
+  "removeUselessStrokeAndFill",
+  "removeOffCanvasPaths",
+  "convertStyleToAttrs",
+  "convertOneStopGradients",
+  "reusePaths",
+];
 /** Namespaces that mean something to a browser, or belong to the <metadata> that has a switch of its own. */
 const SHARED = /w3\.org|purl\.org|creativecommons\.org|web\.resource\.org/;
 
@@ -83,14 +108,34 @@ export function hintsOf(source: string): Hints {
   if (!markup) return NO_HINTS;
   const keepIds = markup.tags.flatMap((tag) => `${attribute(tag, "aria-labelledby") ?? ""} ${attribute(tag, "aria-describedby") ?? ""}`.split(/\s+/).filter(Boolean));
   const editors = markup.root.attributes.flatMap(({ name, value }) => (name.startsWith("xmlns:") && value && !SHARED.test(value) ? [value] : []));
-  return { keepIds, editors, conditional: /<style[\s>][\s\S]*?(?:@media\b|:(?:hover|focus|active|target)\b)[\s\S]*?<\/style>/i.test(source) };
+  const css = markup.tags.flatMap((tag) => (localName(tag) === "style" ? [inside(source, tag)] : [])).join("\n");
+  const animations = markup.tags.filter((tag) => ANIMATIONS.has(localName(tag)));
+  return {
+    keepIds,
+    editors,
+    conditional: /@media\b|:(?:hover|focus|active|target)\b/i.test(css),
+    moving: animations.length > 0 || /@keyframes\b/i.test(css),
+    morphing: animations.some((tag) => attribute(tag, "attributeName")?.trim() === "d") || /[;{\s]d\s*:\s*path\(/i.test(css),
+    named: /(?:^|[\s,>+~{}])(?:rect|line|polyline|polygon|circle|ellipse|path)(?=[\s.,#:[>+~{])/.test(css.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\{[^{}]*\}/g, "{}")),
+  };
+}
+
+/** Steps that would do harm to this very file, whatever the settings say. */
+function harmful({ conditional, moving, morphing, named }: Hints): Set<string> {
+  return new Set([
+    ...(conditional ? ["inlineStyles"] : []),
+    ...(moving ? STILL_ONLY : []),
+    ...(morphing ? ["convertPathData"] : []),
+    ...(named ? ["convertShapeToPath", "convertEllipseToCircle"] : []),
+  ]);
 }
 
 /** The switched on steps as SVGO wants them, each followed by `after` when that is given. */
 function buildConfig(settings: Settings, hints: Hints = NO_HINTS, after?: (id: string) => PluginConfig): Config {
   const plugins: PluginConfig[] = [];
+  const left = harmful(hints);
   for (const { id } of PLUGINS) {
-    if (!settings.plugins[id] || (id === "inlineStyles" && hints.conditional)) continue;
+    if (!settings.plugins[id] || left.has(id)) continue;
     const add = (params?: object) => plugins.push({ name: id, params } as PluginConfig);
     // The precision is for coordinates. Given to every plugin at once it also rounded opacity, stroke width
     // and gradient offsets: at 0 a group with opacity .4 was deleted as invisible.
@@ -145,7 +190,14 @@ function sizeOf(node: XastNode): number {
  */
 export type Step = { id: string; saved: number };
 
-export type Run = { output: string; steps: Step[] };
+export type Run = {
+  output: string;
+  steps: Step[];
+  /** Steps that are switched on but would have broken this file. */
+  left: string[];
+  /** The file is animated: a picture of it shows its first moment only. */
+  moving: boolean;
+};
 
 /** Runs SVGO once and notes the size of the file after every step on the way. All steps add up to the whole saving. */
 export function run(optimize: Optimize, source: string, settings: Settings): Run {
@@ -156,9 +208,15 @@ export function run(optimize: Optimize, source: string, settings: Settings): Run
     last = size;
   };
   const scale = (id: string) => custom(`weigh-${id}`, (root: XastNode) => note(id, sizeOf(root)));
-  const config = buildConfig(settings, hintsOf(source), scale);
+  const hints = hintsOf(source);
+  const config = buildConfig(settings, hints, scale);
   config.plugins?.unshift(scale("blanks"));
   const output = optimize(source, config).data;
   note("pretty", bytesOf(output));
-  return { output, steps: [...saved].flatMap(([id, bytes]) => (bytes === 0 ? [] : [{ id, saved: bytes }])) };
+  return {
+    output,
+    steps: [...saved].flatMap(([id, bytes]) => (bytes === 0 ? [] : [{ id, saved: bytes }])),
+    left: [...harmful(hints)].filter((id) => settings.plugins[id]),
+    moving: hints.moving,
+  };
 }

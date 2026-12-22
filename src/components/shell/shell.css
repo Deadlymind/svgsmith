@@ -88,6 +88,13 @@ html:not(.dark) .theme-sun,
   padding: 22px var(--gutter);
   border-top: 1px solid var(--ink);
 }
+/* The workspace fills the window. With a foot as high as the head, nothing is cut in half when the page is scrolled. */
+@media (min-width: 761px) {
+  body:has(.tool) .foot {
+    min-height: var(--head);
+    padding-block: 0;
+  }
+}
 .foot p {
   font: 600 19px/1.2 var(--display);
 }

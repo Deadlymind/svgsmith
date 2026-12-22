@@ -87,10 +87,10 @@ export function Strip({ desk, results, weight, ready, actions, onOpen }: Props) 
           </Menu>
         ) : null}
         <span className="strip-history">
-          <button type="button" className="icon-button" aria-label={t("Undo")} title={t("Undo")} disabled={!history.canUndo} onClick={history.undo}>
+          <button type="button" className="icon-button" aria-label={t("Undo")} title={history.canUndo ? t("Undo") : t("Nothing to undo")} disabled={!history.canUndo} onClick={history.undo}>
             <Undo2 size={20} aria-hidden="true" />
           </button>
-          <button type="button" className="icon-button" aria-label={t("Redo")} title={t("Redo")} disabled={!history.canRedo} onClick={history.redo}>
+          <button type="button" className="icon-button" aria-label={t("Redo")} title={history.canRedo ? t("Redo") : t("Nothing to redo")} disabled={!history.canRedo} onClick={history.redo}>
             <Redo2 size={20} aria-hidden="true" />
           </button>
         </span>

@@ -42,6 +42,8 @@ type Props = {
   desk: Desk;
   /** Those of the file on the bench, or added up over all files. */
   steps: readonly Step[];
+  /** Steps that are switched on, but would break the file on the bench. */
+  left: readonly string[];
   /** What the steps belong to: another file is measured afresh. */
   of: string;
   /** The weight of the result, to compare switched-off steps with. */
@@ -49,7 +51,7 @@ type Props = {
   sources: readonly string[];
 };
 
-export function StepsPanel({ desk, steps, of, weight, sources }: Props) {
+export function StepsPanel({ desk, steps, left, of, weight, sources }: Props) {
   const { settings } = desk.work;
   const [memory, setMemory] = useState<Memory>(() => remember({ of: "", order: [], saved: {} }, of, steps));
   const next = remember(memory, of, steps);
@@ -74,7 +76,9 @@ export function StepsPanel({ desk, steps, of, weight, sources }: Props) {
   const turnAll = (ids: readonly string[], on: boolean) => desk.set({ plugins: { ...settings.plugins, ...Object.fromEntries(ids.map((id) => [id, on])) } });
 
   const worked = next.order;
-  const idle = PLUGINS.filter(({ id }) => settings.plugins[id] && !worked.includes(id));
+  const usual = preset === "default" && settings.sanitize && !settings.pretty;
+  const harmful = PLUGINS.filter(({ id }) => settings.plugins[id] && left.includes(id) && !worked.includes(id));
+  const idle = PLUGINS.filter(({ id }) => settings.plugins[id] && !left.includes(id) && !worked.includes(id));
   const off = PLUGINS.filter(({ id }) => !settings.plugins[id] && !worked.includes(id));
   const most = Math.max(1, ...worked.map((id) => Math.abs(next.saved[id])));
   const now = Object.fromEntries(steps.map(({ id, saved }) => [id, saved]));
@@ -133,7 +137,7 @@ export function StepsPanel({ desk, steps, of, weight, sources }: Props) {
     <>
       <div className="panel-head">
         <h2>Steps</h2>
-        <button type="button" className="icon-button" aria-label={t("Reset all settings")} title={t("Reset all settings")} disabled={preset === "default" && settings.sanitize && !settings.pretty} onClick={() => desk.set({ ...DEFAULT_SETTINGS })}>
+        <button type="button" className="icon-button" aria-label={t("Reset all settings")} title={usual ? t("All settings are at their usual values") : t("Reset all settings")} disabled={usual} onClick={() => desk.set({ ...DEFAULT_SETTINGS })}>
           <RotateCcw size={18} aria-hidden="true" />
         </button>
       </div>
@@ -165,6 +169,13 @@ export function StepsPanel({ desk, steps, of, weight, sources }: Props) {
         <p className="note">{sources.length ? t("Nothing to take off: this file is as short as these steps can make it.") : t("Open a file to see what each step saves in it.")}</p>
       )}
 
+      {harmful.length ? (
+        <details className="steps-more">
+          <summary>{plural(harmful.length, "{count} step is left out for this file", "{count} steps are left out for this file")}</summary>
+          <p className="note">Its animation or its style sheet relies on shapes that these steps would rebuild.</p>
+          <ul className="steps-list">{harmful.map(({ id }) => row(id, null, 0))}</ul>
+        </details>
+      ) : null}
       <details className="steps-more">
         <summary>{plural(idle.length, "{count} step found nothing to do", "{count} steps found nothing to do")}</summary>
         <ul className="steps-list">{idle.map(({ id }) => row(id, null, 0))}</ul>

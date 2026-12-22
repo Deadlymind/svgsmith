@@ -1,5 +1,5 @@
 "use client";
-import { ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Clapperboard, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { type CSSProperties, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { t } from "@/i18n";
@@ -108,6 +108,12 @@ export function Bench({ desk, item, outcome, last, stops, looks, onCode }: Props
     field.current?.focus();
     field.current?.setSelectionRange(at, at);
   };
+  const moving = !failed && last?.moving ? (
+    <div className="notice">
+      <Clapperboard size={18} aria-hidden="true" />
+      <p>{t("This file is animated. Steps that would break the animation are left out, and the pixel check compares the drawing at rest.")}</p>
+    </div>
+  ) : null;
   const unsafe = useMemo(() => (settings.sanitize ? 0 : unsafeParts(item.source).length), [settings.sanitize, item.source]);
   const notice = failed ? (
     <div className="notice" data-tone="bad" role="alert">
@@ -177,7 +183,12 @@ export function Bench({ desk, item, outcome, last, stops, looks, onCode }: Props
         precision={settings.precision}
         onPrecision={(precision) => desk.set({ precision }, "precision")}
         stops={scale}
-        notice={notice}
+        notice={
+          <>
+            {notice}
+            {moving}
+          </>
+        }
         busy={!outcome}
       />
       <Divider share={share} onShare={(next) => looks.set({ share: next })} />

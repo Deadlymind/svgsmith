@@ -76,6 +76,21 @@ describe("writeShape", () => {
     expect(read(next.slice(next.indexOf("<path"), next.lastIndexOf("</svg>"))).shapes[0].kind).toBe("path");
   });
 
+  it("keeps the colours that a style sheet gives by the name of an element", () => {
+    const drawing = read('<style>rect{fill:red}path{stroke:blue}</style><rect x="2" y="2" width="4" height="4"/><path d="M0 0h1"/>');
+    const [rect, path] = drawing.shapes;
+    expect([rect.fill, rect.stroke, path.fill, path.stroke]).toEqual(["red", null, null, "blue"]);
+    const next = writeShape(drawing, rect, moveNode(rect.segments, { outline: 0, node: 2 }, 6, 8), 2);
+    expect(next).toContain('style="fill:red;stroke:unset"');
+    const [made] = readDrawing(next)?.shapes ?? [];
+    expect([made.kind, made.fill, made.stroke]).toEqual(["path", "red", null]);
+  });
+
+  it("does not touch what CSS puts somewhere else", () => {
+    const drawing = read('<style>.a{transform:rotate(45deg)}.b{r:4px}</style><path class="a" d="M0 0h9"/><circle class="b" r="2"/><path transform="rotate(9)" transform-origin="12 12" d="M0 0h9"/><path d="M1 1h2"/>');
+    expect([drawing.shapes.length, drawing.skipped]).toEqual([1, 3]);
+  });
+
   it("removes a whole element with its line", () => {
     const drawing = read('\n  <path d="M0 0h1"/>\n  <path d="M0 0h2"/>\n');
     expect(removeShape(drawing, drawing.shapes[0])).toContain('viewBox="0 0 24 24">\n  <path d="M0 0h2"/>\n</svg>');
