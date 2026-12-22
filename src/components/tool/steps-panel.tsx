@@ -76,13 +76,13 @@ export function StepsPanel({ desk, steps, left, of, weight, sources }: Props) {
   const turnAll = (ids: readonly string[], on: boolean) => desk.set({ plugins: { ...settings.plugins, ...Object.fromEntries(ids.map((id) => [id, on])) } });
 
   const worked = next.order;
-  const usual = preset === "default" && settings.sanitize && !settings.pretty;
   const harmful = PLUGINS.filter(({ id }) => settings.plugins[id] && left.includes(id) && !worked.includes(id));
   const idle = PLUGINS.filter(({ id }) => settings.plugins[id] && !left.includes(id) && !worked.includes(id));
   const off = PLUGINS.filter(({ id }) => !settings.plugins[id] && !worked.includes(id));
   const most = Math.max(1, ...worked.map((id) => Math.abs(next.saved[id])));
   const now = Object.fromEntries(steps.map(({ id, saved }) => [id, saved]));
   const preset = matchingPreset(settings);
+  const usual = preset === "default" && settings.sanitize && !settings.pretty;
   const tried = trial && trial.settings === settings && trial.sources.length === sources.length && trial.sources.every((source, index) => source === sources[index]) ? trial : null;
 
   const lightest = async () => {
