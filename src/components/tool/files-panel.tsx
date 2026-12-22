@@ -1,6 +1,6 @@
 "use client";
 import { ClipboardPaste, FolderOpen, Layers, TriangleAlert, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { amount, changeText, sizeText } from "@/lib/format";
@@ -64,7 +64,10 @@ function Entry({ item, desk, results }: { item: Item; desk: Desk; results: Resul
         className="icon-button"
         aria-label={t("Remove {file}", { file: item.name })}
         title={t("Remove {file}", { file: item.name })}
-        onClick={() => {
+        onClick={(event) => {
+          // The keyboard goes on with the neighbour, since this button is about to go.
+          const row = event.currentTarget.parentElement;
+          (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>("button:last-child")?.focus();
           desk.remove(item.id);
           toast(t("{file} removed", { file: item.name }), { id: "removed", action: { label: t("Undo"), onClick: desk.history.undo } });
         }}
@@ -79,6 +82,11 @@ export function FilesPanel({ desk, results, onOpen, onPaste }: Props) {
   const { items, active } = desk.work;
   const load = useSamples(desk);
   const { savedAt, refused, pending } = desk.draft;
+  // Stepping from file to file keeps the entry of the current one in sight.
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, [active]);
   return (
     <>
       <div className="panel-head">
@@ -99,7 +107,7 @@ export function FilesPanel({ desk, results, onOpen, onPaste }: Props) {
         <span className="by-finger">{t("Up to {limit} for each file.", { limit: sizeText(MAX_BYTES) })}</span>
       </p>
       {items.length ? (
-        <ul className="files">
+        <ul ref={list} className="files">
           {items.length > 1 ? (
             <li>
               <button type="button" className="file" aria-current={active === null || undefined} onClick={() => desk.show(null)}>

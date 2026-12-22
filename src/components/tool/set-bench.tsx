@@ -10,7 +10,7 @@ import { bytesOf } from "@/lib/svg/optimize";
 import { svgDataUri } from "@/lib/svg/raster";
 import { checkSet, matchFile, type Trait, TRAITS } from "@/lib/svg/set";
 import { describeFinding, TRAIT_NAMES } from "@/lib/svg/set-words";
-import { forPage, type SpriteHome, symbolPicture, toSprite, usage } from "@/lib/svg/sprite";
+import { forPage, needsPage, type SpriteHome, symbolPicture, toSprite, usage } from "@/lib/svg/sprite";
 import type { Ready } from "./actions";
 import type { Looks } from "./bench";
 import { CodeBlock } from "./code-block";
@@ -74,6 +74,7 @@ function SpritePane({ ready, look, onLook }: Pick<Props, "ready" | "look" | "onL
             <span>Inside the page</span>
           </label>
         </fieldset>
+        {home === "file" && needsPage(sprite) ? <p className="note bad">Some icons use gradients, clipping or filters. Browsers may leave those out when the sprite is a file of its own, but not when it is inside the page.</p> : null}
         {tab === "sheet" ? (
           <>
             <pre className="output" dir="ltr" translate="no" data-user-content="" tabIndex={0} role="region" aria-label={t("Code of the sprite")}>

@@ -12,7 +12,7 @@ import type { DrawnShape } from "@/lib/svg/drawing";
 import { type Grip, type Mark, sameGrip } from "@/lib/svg/grips";
 import type { ViewBox } from "@/lib/svg/parse";
 import { outlineOf, shapeUnder } from "@/lib/svg/pick";
-import { atRest, type Diff, svgDataUri, verdictOf } from "@/lib/svg/raster";
+import { atRest, CHECK_SIDE, type Diff, svgDataUri, verdictOf } from "@/lib/svg/raster";
 import { Canvas, type Backdrop, type Hand, type Place } from "./canvas";
 import { Inspector } from "./inspector";
 import { FINEST, type Stop } from "./use-stops";
@@ -84,6 +84,21 @@ export function Verdict({ diff, onShow }: { diff: Diff | null | undefined; onSho
       {verdict === "same" ? <Check size={17} aria-hidden="true" /> : verdict === "traces" ? <CircleDashed size={16} aria-hidden="true" /> : <TriangleAlert size={16} aria-hidden="true" />}
       <span>{words}</span>
     </button>
+  );
+}
+
+/** How many points there are and what can be done with them. A narrow board has room for the number only. */
+function PointsHint({ total, crowded }: { total: number; crowded: boolean }) {
+  const count = { total: amount(total) };
+  if (!total) return <p className="board-hint">{t("Nothing in this file has points: text and pictures can only be edited in the code.")}</p>;
+  if (crowded) return <p className="board-hint">{t("{total} points are too many to show at once. Click a shape to see its own.", count)}</p>;
+  return (
+    <>
+      <p className="board-hint" data-long="">
+        {plural(total, "{total} point. Drag it, or click the shape.", "{total} points. Drag one, or click a shape to see only its own.", count)}
+      </p>
+      <p className="board-brief">{plural(total, "{total} point", "{total} points", count)}</p>
+    </>
   );
 }
 
@@ -264,16 +279,14 @@ export function Board(props: Props) {
           points.held || shape ? (
             <Inspector points={points} shape={shape} onRemoveShape={onRemoveShape} onClose={() => (points.held ? points.hold(null) : onShape(null))} />
           ) : (
-            <p className="board-hint">
-              {points.crowded
-                ? t("{total} points are too many to show at once. Click a shape to see its own.", { total: amount(total) })
-                : total
-                  ? plural(total, "{total} point. Drag it, or click the shape.", "{total} points. Drag one, or click a shape to see only its own.", { total: amount(total) })
-                  : t("Nothing in this file has points: text and pictures can only be edited in the code.")}
-            </p>
+            <PointsHint total={total} crowded={points.crowded} />
           )
+        ) : mode === "diff" ? (
+          <p className="board-hint">{t("Compared at {size} pixels.", { size: amount(CHECK_SIDE) })}</p>
         ) : (
-          <p className="board-hint">{mode === "diff" ? t("Compared at {size} pixels.", { size: amount(960) }) : t("Zoom with the wheel or two fingers, drag to move the drawing.")}</p>
+          <p className="board-hint" data-long="">
+            {t("Zoom with the wheel or two fingers, drag to move the drawing.")}
+          </p>
         )}
         <div className="board-view">
           <button

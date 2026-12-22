@@ -71,6 +71,9 @@ body:has(.tool) {
 .strip-history {
   gap: 0;
 }
+strong.strip-name {
+  padding-inline: 10px;
+}
 .strip-name {
   min-width: 90px;
   max-width: 320px;
@@ -529,6 +532,20 @@ body:has(.tool) {
 .export > * {
   min-width: 0;
 }
+.export-out {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  margin-inline: -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--sheet);
+}
+.drawer:has(.export-out) {
+  scroll-padding-bottom: 84px;
+}
 .pixels {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -838,11 +855,38 @@ button.verdict {
   min-height: 54px;
   padding-block: 6px;
 }
-/* What stands here changes with every click. The drawing above it must not move for that. */
-@container board (max-width: 590px) {
-  .board-foot {
-    min-height: 98px;
-    align-content: space-evenly;
+.board-brief {
+  display: none;
+  color: var(--soft);
+  font-size: 15px;
+}
+/* What stands here changes with every click. The drawing above it must not move for that, so everything has to fit into one row. */
+@media (min-width: 761px) {
+  @container board (max-width: 640px) {
+    .board-foot[data-chosen] {
+      flex-wrap: nowrap;
+    }
+    .board-foot[data-chosen] .board-view > :is(.board-zoom, :first-child, :last-child) {
+      display: none;
+    }
+    .inspector {
+      flex: 1;
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+    .inspector-what {
+      margin-inline-end: auto;
+      line-height: 1.25;
+    }
+    .inspector .input {
+      width: 76px;
+    }
+    .board-hint[data-long] {
+      display: none;
+    }
+    .board-brief {
+      display: block;
+    }
   }
 }
 @container board (max-width: 500px) {
@@ -1267,7 +1311,6 @@ button.verdict {
   }
   strong.strip-name {
     flex: 1;
-    padding-inline: 10px;
   }
   .strip-open {
     width: 46px;
@@ -1313,10 +1356,10 @@ button.verdict {
     border-top: 1px solid var(--ink);
   }
   .rail button {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 56px;
-    padding: 6px 1px;
+    padding: 6px 2px;
     font-size: 13px;
   }
   .drawer,
@@ -1329,10 +1372,15 @@ button.verdict {
   .drawer {
     padding: 10px 16px 28px;
   }
+  .export-out {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
   .drawer-close {
     top: 10px;
   }
   .drawer > .panel-head {
+    flex-wrap: wrap;
     padding-inline-end: 44px;
     min-height: 44px;
   }
@@ -1458,6 +1506,22 @@ button.verdict {
     font-size: 16px;
   }
 }
+/* On a low screen the room goes to the drawing. */
+@media (min-width: 761px) and (max-height: 760px) {
+  .strip {
+    min-height: 60px;
+    padding-block: 5px;
+  }
+  .weight-now strong {
+    font-size: 42px;
+  }
+  .board-head {
+    padding-block: 6px;
+  }
+  .verdict {
+    padding-block: 3px;
+  }
+}
 @media (max-width: 760px) and (max-height: 700px) {
   .tool:not([data-start]) :is(.drawer, .code) {
     height: 40dvh;
@@ -1474,9 +1538,18 @@ button.verdict {
   .strip-doors .main {
     padding-inline: 11px;
   }
+  .weight {
+    flex: 1;
+    min-width: 0;
+  }
+  .weight-now {
+    font-size: 14px;
+  }
+  .weight-now strong {
+    font-size: 29px;
+  }
   .weight-was {
     font-size: 12.5px;
-    white-space: nowrap;
   }
   .verdict {
     padding-inline: 8px;

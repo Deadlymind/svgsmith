@@ -120,7 +120,7 @@ export type Diff = {
 };
 
 /** The longer side of the pictures that are compared. */
-const CHECK_SIDE = 960;
+export const CHECK_SIDE = 960;
 const MARK = [224, 0, 176, 255];
 /**
  * How far a channel has to move, out of 255. The soft edge of a shape that shifts by a tenth of a pixel

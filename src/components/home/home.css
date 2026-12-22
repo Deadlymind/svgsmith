@@ -467,8 +467,8 @@
   gap: 20px;
 }
 .out-files li {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   padding: 18px 20px 20px;
   border: 1px solid #10302c;
@@ -485,9 +485,8 @@
   line-height: 1.4;
 }
 .out-files .button {
-  justify-self: start;
-  align-self: end;
-  margin-top: 4px;
+  align-self: flex-start;
+  margin-top: auto;
 }
 .out-files pre {
   max-height: 156px;
@@ -499,6 +498,11 @@
 }
 .out-svg {
   grid-column: 1 / span 5;
+}
+.out-files .out-svg pre {
+  max-height: 210px;
+  font-size: 14px;
+  line-height: 20px;
 }
 .out-png {
   grid-column: 6 / span 3;

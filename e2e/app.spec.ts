@@ -2,10 +2,28 @@
 import { readFileSync } from "node:fs";
 import { type Download, expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { overflow, settle, shoot, sizes, watch } from "./site";
+import { overflow, report, settle, shoot, sizes, watch } from "./site";
 
 const bytes = (text: string) => Buffer.byteLength(text);
 const contentOf = async (download: Download) => readFileSync(await download.path());
+/** How many pixels of two pictures differ in a way one can see. */
+const unlike = (page: Page, one: Buffer, two: Buffer) =>
+  page.evaluate(
+    async (pictures) => {
+      const [left, right] = await Promise.all(
+        pictures.map(async (data) => {
+          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d") as OffscreenCanvasRenderingContext2D;
+          context.drawImage(bitmap, 0, 0);
+          return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        }),
+      );
+      let count = 0;
+      for (let at = 0; at < left.length; at += 4) if ([0, 1, 2].some((channel) => Math.abs(left[at + channel] - right[at + channel]) > 64)) count += 1;
+      return count;
+    },
+    [one.toString("base64"), two.toString("base64")],
+  );
 
 test.describe("the rhinoceros on the home page", () => {
   const code = (page: Page) => page.locator(".hero-code").innerText();
@@ -270,11 +288,30 @@ test.describe("the workspace", () => {
     await expect.poll(() => tool.code(page)).toContain("teal");
   });
 
+  test("the drawing keeps its place while points and shapes are chosen", async ({ page }) => {
+    await tool.open(page);
+    const place = () => page.locator(".canvas").boundingBox();
+    const before = await place();
+    const [first] = await tool.points(page);
+    await page.mouse.click(first.x, first.y);
+    await expect(page.getByRole("group", { name: "Point" })).toBeVisible();
+    expect(await place()).toEqual(before);
+    await page.keyboard.press("Escape");
+    const film = (await page.locator(".film").boundingBox()) as { x: number; y: number; width: number; height: number };
+    await page.mouse.click(film.x + film.width * 0.21, film.y + film.height * 0.33);
+    await expect(page.getByRole("group", { name: "Chosen shape" })).toBeVisible();
+    expect(await place()).toEqual(before);
+    await settle(page, 300);
+    await shoot(page, "tool-shape");
+  });
+
   test("exports pictures, components, Android and data URIs", async ({ page }) => {
     await tool.open(page);
     await tool.drawer(page, "Export");
     const drawer = page.locator(".drawer");
     await settle(page, 300);
+    // The way out is in sight before anybody scrolls.
+    await expect(drawer.getByRole("button", { name: /^Download PNG/ })).toBeInViewport({ ratio: 1 });
     await shoot(page, "tool-export-image");
     await drawer.getByLabel("Width (px)").fill("640");
     const png = await contentOf(await tool.save(page, /^Download PNG/));
@@ -485,10 +522,13 @@ const stretch = (page: Page, lang: string) =>
     });
     const texts: Text[] = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node instanceof Text) texts.push(node);
+    const store = window as unknown as { longer?: WeakMap<Text, string> };
+    const longer = (store.longer ??= new WeakMap());
     for (const node of texts) {
       const text = node.data.trim();
-      if (!/\p{L}{3}/u.test(text) || known.has(text)) continue;
+      if (!/\p{L}{3}/u.test(text) || known.has(text) || longer.get(node) === node.data) continue;
       node.data = `${text}${text.includes(" ") ? " " : ""}${text.slice(0, Math.ceil(text.length * 0.4))}`;
+      longer.set(node, node.data);
     }
   }, Object.values(JSON.parse(readFileSync(`public/locales/${lang}.json`, "utf8")) as Record<string, string>));
 
@@ -590,13 +630,17 @@ test.describe("files on their way in", () => {
       await page.getByRole("radio", { name: label }).check();
       sprites[home] = (await contentOf(await tool.save(page, "Save the sprite"))).toString();
     }
-    const found: Record<string, boolean> = {};
+    // Browsers differ in what they draw out of another file. Where that is so, the tool has to say it.
+    await page.getByRole("radio", { name: "As a file" }).check();
+    const warned = await page.locator(".sprite .note.bad").isVisible();
+    const found: Record<string, number> = {};
     for (const home of ["file", "page"]) {
       const rows = Object.keys(icons).map((name) => {
         const alone = `data:image/svg+xml,${encodeURIComponent(icons[name])}`;
         return `<p><img id="${name}-alone" src="${alone}" width="48" height="48"><svg id="${name}-used" width="48" height="48"><use href="${home === "file" ? "/check/sprite.svg" : ""}#${name}"/></svg></p>`;
       });
-      await page.route("**/check/sprite.svg", (route) => route.fulfill({ contentType: "image/svg+xml", body: sprites.file }));
+      // With the part after the "#", which a pattern for the plain address would not match.
+      await page.route(/\/check\/sprite\.svg/, (route) => route.fulfill({ contentType: "image/svg+xml", body: sprites.file }));
       await page.route("**/check/page.html", (route) =>
         route.fulfill({ contentType: "text/html", body: `<!doctype html><style>p{margin:0;height:48px}img,svg{float:left}</style><body style="margin:0;background:#fff">${home === "page" ? sprites.page : ""}${rows.join("")}` }),
       );
@@ -605,11 +649,13 @@ test.describe("files on their way in", () => {
       await shoot(page, `sprite-${home}`);
       for (const name of Object.keys(icons)) {
         const [alone, used] = [await page.locator(`#${name}-alone`).screenshot(), await page.locator(`#${name}-used`).screenshot()];
-        found[`${name} from the ${home}`] = alone.equals(used);
+        found[`${name} from the ${home}`] = await unlike(page, alone, used);
       }
       await page.unroute("**/check/page.html");
     }
-    expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, true])));
+    report("sprite-homes", { ...found, warned });
+    const linked = ["gradient from the file", "cut from the file"];
+    for (const [where, pixels] of Object.entries(found)) if (!linked.includes(where) || !warned) expect.soft(pixels, where).toBeLessThan(12);
   });
 
   test("a double click means one", async ({ page }) => {

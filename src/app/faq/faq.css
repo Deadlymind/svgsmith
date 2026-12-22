@@ -84,6 +84,7 @@
 }
 .weights tbody th {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .weights td:last-child {
   font-weight: 700;

@@ -120,6 +120,9 @@ export function symbolPicture(sprite: Sprite, symbol: SpriteSymbol, color: strin
 
 export type SpriteHome = "file" | "page";
 
+/** Gradients, clipping and filters are found by their id, and not every browser looks for that id in another file. */
+export const needsPage = (sprite: Sprite): boolean => /url\(\s*["']?#/.test(sprite.svg);
+
 /** What to write in the page to show one of the icons. */
 export function usage(symbol: SpriteSymbol, home: SpriteHome, file: string): string {
   const [width, height] = [num(symbol.width, 2), num(symbol.height, 2)];

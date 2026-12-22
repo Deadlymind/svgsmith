@@ -1,6 +1,6 @@
 "use client";
 import { Download, FileArchive, Link2, Link2Off } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { plural, t } from "@/i18n";
 import { save, toast } from "@/kit";
 import { NumberField } from "@/components/parts/number-field";
@@ -62,6 +62,9 @@ const FORMATS = [
   { id: "webp", label: "WebP", type: "image/webp", ending: "webp" },
 ] as const;
 const SCALES = [1, 2, 3, 4, 6, 8];
+
+/** The way out stays in sight, however long the choices above it are. */
+const Out = ({ children }: { children: ReactNode }) => <div className="export-out">{children}</div>;
 
 function ImageExport({ files }: { files: Ready[] }) {
   const [format, setFormat] = useState<(typeof FORMATS)[number]>(FORMATS[0]);
@@ -154,12 +157,14 @@ function ImageExport({ files }: { files: Ready[] }) {
         </div>
       )}
       {files.some(({ result }) => result.moving) ? <p className="note">Pictures show the drawing at rest, without its animation.</p> : null}
-      {tooLarge ? <p className="note bad">{t("Browsers cannot draw more than {limit} pixels per side.", { limit: amount(MAX_CANVAS_SIDE) })}</p> : null}
-      <button type="button" data-once className="button wide" disabled={busy || tooLarge} aria-busy={busy} onClick={() => void make()}>
-        <Download size={18} aria-hidden="true" />
-        {files.length > 1 ? plural(files.length, "Download {count} image", "Download {count} images") : t(`Download ${format.label}`)}
-        {files.length > 1 ? null : <span dir="ltr">{`${amount(size.width)} × ${amount(size.height)}`}</span>}
-      </button>
+      <Out>
+        {tooLarge ? <p className="note bad">{t("Browsers cannot draw more than {limit} pixels per side.", { limit: amount(MAX_CANVAS_SIDE) })}</p> : null}
+        <button type="button" data-once className="button wide" disabled={busy || tooLarge} aria-busy={busy} onClick={() => void make()}>
+          <Download size={18} aria-hidden="true" />
+          {files.length > 1 ? plural(files.length, "Download {count} image", "Download {count} images") : t(`Download ${format.label}`)}
+          {files.length > 1 ? null : <span dir="ltr">{`${amount(size.width)} × ${amount(size.height)}`}</span>}
+        </button>
+      </Out>
     </>
   );
 }
@@ -204,11 +209,13 @@ function FaviconExport({ files: [{ item, result }] }: { files: Ready[] }) {
       <p className="note">
         {Math.abs(width / height - 1) > 0.01 ? t("The drawing is not square: it is centred with empty space around it.") : null} {paint.clear && chosen.includes(180) ? t("The iPhone icon gets a white background, because iPhones paint see-through icons black.") : null}
       </p>
-      <button type="button" data-once className="button wide" disabled={busy || !chosen.length} aria-busy={busy} onClick={() => void make()}>
-        <FileArchive size={18} aria-hidden="true" />
-        Download favicon set
-      </button>
-      {chosen.length ? null : <p className="note bad">Choose at least one size.</p>}
+      <Out>
+        {chosen.length ? null : <p className="note bad">Choose at least one size.</p>}
+        <button type="button" data-once className="button wide" disabled={busy || !chosen.length} aria-busy={busy} onClick={() => void make()}>
+          <FileArchive size={18} aria-hidden="true" />
+          Download favicon set
+        </button>
+      </Out>
     </>
   );
 }
@@ -284,10 +291,12 @@ function ComponentExport({ files }: { files: Ready[] }) {
       ) : files.length === 1 ? (
         <CodeBlock code={code} look="code" label={t("Component code")} copied={t("Component copied")} file={{ name: componentFile({ ...options, name }, framework), type: "text/plain" }} />
       ) : (
-        <button type="button" data-once className="button wide" onClick={() => void all()}>
-          <FileArchive size={18} aria-hidden="true" />
-          {plural(files.length, "Download {count} component", "Download {count} components")}
-        </button>
+        <Out>
+          <button type="button" data-once className="button wide" onClick={() => void all()}>
+            <FileArchive size={18} aria-hidden="true" />
+            {plural(files.length, "Download {count} component", "Download {count} components")}
+          </button>
+        </Out>
       )}
     </>
   );
@@ -322,10 +331,12 @@ function AndroidExport({ files }: { files: Ready[] }) {
       {files.length === 1 ? (
         <CodeBlock code={all[0].xml} label={t("VectorDrawable code")} copied={t("VectorDrawable copied")} file={{ name: all[0].name, type: "text/xml" }} />
       ) : (
-        <button type="button" data-once className="button wide" onClick={() => void zip().catch((error: unknown) => complain(error, "The ZIP could not be created."))}>
-          <FileArchive size={18} aria-hidden="true" />
-          {plural(files.length, "Download {count} drawable", "Download {count} drawables")}
-        </button>
+        <Out>
+          <button type="button" data-once className="button wide" onClick={() => void zip().catch((error: unknown) => complain(error, "The ZIP could not be created."))}>
+            <FileArchive size={18} aria-hidden="true" />
+            {plural(files.length, "Download {count} drawable", "Download {count} drawables")}
+          </button>
+        </Out>
       )}
     </>
   );
