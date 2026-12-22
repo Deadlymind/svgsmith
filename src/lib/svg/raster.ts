@@ -13,7 +13,7 @@ export function svgDataUri(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ensureXmlns(svg))}`;
 }
 
-export function loadImage(src: string): Promise<HTMLImageElement> {
+function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.decoding = "async";
@@ -25,7 +25,7 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 
 /** Largest canvas the common browsers accept. */
 export const MAX_CANVAS_SIDE = 16384;
-export const MAX_CANVAS_AREA = 16384 * 16384;
+const MAX_CANVAS_AREA = 16384 * 16384;
 
 type Prepared = { svg: string; width: number; height: number };
 
@@ -102,7 +102,7 @@ export type Diff = {
 };
 
 /** The longer side of the pictures that are compared. */
-export const CHECK_SIDE = 960;
+const CHECK_SIDE = 960;
 const MARK = [224, 0, 176, 255];
 /**
  * How far a channel has to move, out of 255. The soft edge of a shape that shifts by a tenth of a pixel

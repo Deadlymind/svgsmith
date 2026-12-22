@@ -1,0 +1,35 @@
+.lost {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 32px clamp(24px, 5vw, 80px);
+  align-items: center;
+  flex: 1;
+  min-height: calc(100dvh - var(--head) - 90px);
+  padding: 32px var(--gutter);
+  overflow: clip;
+}
+.lost-text {
+  position: relative;
+  display: grid;
+  gap: 20px;
+  padding: 28px;
+  border: 1px solid var(--ink);
+  background: var(--sheet);
+}
+.lost h1 {
+  font-size: clamp(36px, 4.4vw, 64px);
+}
+.lost p {
+  font-size: 18px;
+}
+.lost .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 860px) {
+  .lost {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
+}

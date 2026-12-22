@@ -1,0 +1,160 @@
+/* A long sheet: the groups stay in view at the side, the answers run down next to them. */
+.faq,
+.privacy {
+  display: grid;
+  grid-template-columns: minmax(260px, 30%) minmax(0, 1fr);
+}
+.faq-side {
+  padding: clamp(32px, 5vw, 72px) clamp(20px, 3vw, 48px) 40px var(--gutter);
+  border-inline-end: 1px solid var(--ink);
+}
+.faq-side h1 {
+  font-size: clamp(36px, 4.2vw, 64px);
+  overflow-wrap: break-word;
+}
+.faq-side nav {
+  position: sticky;
+  top: 24px;
+  margin-top: clamp(24px, 4vw, 56px);
+}
+.faq-side a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.faq-list {
+  min-width: 0;
+  background: var(--sheet);
+}
+.faq-list section {
+  padding: clamp(36px, 5vw, 72px) var(--gutter) clamp(28px, 4vw, 56px) clamp(20px, 4vw, 72px);
+}
+.faq-list section + section {
+  border-top: 1px solid var(--ink);
+}
+.faq-list h2 {
+  margin-bottom: 28px;
+  font-size: clamp(30px, 3.4vw, 50px);
+}
+.faq-list article {
+  max-width: 720px;
+}
+.faq-list article + article {
+  margin-top: 38px;
+}
+.faq-list article h3 {
+  margin-bottom: 8px;
+  font-size: 23px;
+}
+.faq-list article:target h3 {
+  text-decoration: underline;
+  text-decoration-color: var(--hot);
+  text-decoration-thickness: 4px;
+  text-underline-offset: 0.24em;
+}
+.faq-list article p {
+  font-size: 18px;
+}
+.weights {
+  width: 100%;
+  margin-top: 18px;
+  border-collapse: collapse;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.weights :is(th, td) {
+  padding: 9px 0 17px 14px;
+  text-align: end;
+  font-weight: 400;
+  vertical-align: bottom;
+}
+.weights :is(th, td):first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+.weights thead th {
+  padding-bottom: 6px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.weights tbody th {
+  font-weight: 600;
+}
+.weights td:last-child {
+  font-weight: 700;
+}
+.weights tbody tr {
+  position: relative;
+}
+/* The bar is the file as it came, the dark part what is left of it. */
+.weights tbody th::before,
+.weights tbody th::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 4px;
+  width: calc(var(--before) * 100%);
+  height: 7px;
+  background: var(--hot);
+}
+.weights tbody th::after {
+  width: calc(var(--after) * 100%);
+  background: var(--ink);
+}
+.roundings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px 32px;
+  margin-top: 18px;
+}
+.roundings img {
+  width: 100%;
+  height: auto;
+}
+.roundings figcaption {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.roundings b {
+  color: var(--ink);
+}
+@media (max-width: 860px) {
+  .faq,
+  .privacy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .faq-side {
+    padding: 28px var(--gutter) 18px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--ink);
+  }
+  .faq-side nav {
+    position: static;
+    margin-top: 14px;
+  }
+  .faq-side ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+  .faq-list section {
+    padding-inline: var(--gutter);
+  }
+  .faq-list article + article {
+    margin-top: 30px;
+  }
+}
+@media (max-width: 480px) {
+  .weights {
+    font-size: 15px;
+  }
+  .weights :is(th, td) {
+    padding-inline-start: 9px;
+  }
+  .weights thead th {
+    font-size: 14px;
+  }
+}

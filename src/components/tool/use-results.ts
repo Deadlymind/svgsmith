@@ -25,7 +25,6 @@ export type Results = {
   outcome: (item: Item) => Outcome | undefined;
   /** The last result that worked, to keep something on show while the markup has a mistake. */
   last: (item: Item) => Result | null;
-  check: (item: Item) => Check | undefined;
   verdict: (item: Item) => Verdict;
   /** How many files still wait for their result. */
   waiting: number;
@@ -129,7 +128,6 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
     return {
       outcome,
       last: (one) => kept.get(one.id)?.good ?? null,
-      check,
       verdict: (one) => {
         const found = check(one);
         return found?.diff ? verdictOf(found.diff) : "unknown";

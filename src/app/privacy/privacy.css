@@ -1,0 +1,43 @@
+.privacy .faq-side {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+}
+.privacy-lead {
+  font-size: 20px;
+  line-height: 1.4;
+}
+/* The title block of the drawing says what is on file. */
+.privacy-kept {
+  position: sticky;
+  top: 24px;
+  margin-top: 14px;
+  border: 1px solid var(--ink);
+}
+.privacy-kept h2 {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--ink);
+  font-size: 21px;
+}
+.kept {
+  display: grid;
+  gap: 12px;
+  padding: 14px 18px 18px;
+}
+.kept ul {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.kept .button {
+  justify-self: start;
+}
+.privacy .faq-list article h2 {
+  margin-bottom: 10px;
+  font-size: 27px;
+}
+.privacy .faq-list article p + p {
+  margin-top: 12px;
+}
+.privacy .faq-list .note {
+  margin-top: 40px;
+}

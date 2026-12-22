@@ -11,7 +11,7 @@ export type Size = { width: number; height: number };
 export const FIT: View = { zoom: null, x: 0, y: 0 };
 
 /** The free rim around a fitted drawing. tool.css says the same with container units. */
-export const rimOf = ({ width, height }: Size): number => Math.min(48, Math.max(16, Math.min(width, height) * 0.06));
+const rimOf = ({ width, height }: Size): number => Math.min(48, Math.max(16, Math.min(width, height) * 0.06));
 
 export function fitZoom(room: Size, size: Size): number {
   const rim = rimOf(room) * 2;

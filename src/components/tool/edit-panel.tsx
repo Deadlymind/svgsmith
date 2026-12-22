@@ -9,6 +9,7 @@ import { type Names, readNames, writeNames } from "@/lib/svg/access";
 import { normalizeColor } from "@/lib/svg/color";
 import { changeStrokeWidth, type ColorUse, getViewBox, listColors, padViewBox, replaceColor, setViewBox, toCurrentColor, transformSvg, type Turn } from "@/lib/svg/edit";
 import { num, type ViewBox } from "@/lib/svg/parse";
+import { boundsOf, readDrawing, snapBox } from "@/lib/svg/drawing";
 import { contentBounds } from "@/lib/svg/raster";
 import type { Desk, Item } from "./use-work";
 
@@ -125,7 +126,8 @@ export function EditPanel({ desk, item }: Props) {
   const crop = async () => {
     setMeasuring(true);
     try {
-      const bounds = await contentBounds(source);
+      const drawing = readDrawing(source);
+      const bounds = snapBox(await contentBounds(source), drawing && boundsOf(drawing));
       attempt(() => setViewBox(source, bounds), t("viewBox cropped to {width} × {height}", { width: num(bounds.width), height: num(bounds.height) }));
     } catch (error) {
       toast.error(messageOf(error, "The content could not be measured."));

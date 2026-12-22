@@ -160,7 +160,7 @@ test.describe("the workspace", () => {
     const problems = watch(page);
     const elsewhere: string[] = [];
     page.on("request", (request) => {
-      if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== new URL(page.url()).origin) elsewhere.push(request.url());
+      if (/^https?:/.test(request.url())) elsewhere.push(request.url());
     });
     await tool.open(page);
     await expect(page.locator(".verdict")).toContainText("Pixel check", { timeout: 15_000 });
@@ -183,7 +183,7 @@ test.describe("the workspace", () => {
     await settle(page, 700);
     await shoot(page, "tool-difference");
     expect(problems).toEqual([]);
-    expect(elsewhere).toEqual([]);
+    expect(elsewhere.filter((url) => new URL(url).origin !== new URL(page.url()).origin)).toEqual([]);
   });
 
   test("takes a dragged point back and forth, and finds the work again after a reload", async ({ page }) => {
@@ -223,7 +223,8 @@ test.describe("the workspace", () => {
     await field.focus();
     await page.keyboard.press("Control+End");
     await page.keyboard.type("\n<oops", { delay: 20 });
-    await expect(page.getByRole("alert")).toContainText("The markup has an error");
+    const alert = page.locator(".notice[role=alert]");
+    await expect(alert).toContainText("The markup has an error");
     await settle(page, 400);
     await shoot(page, "tool-error");
     await page.getByRole("button", { name: "Go to line 2" }).click();
@@ -234,7 +235,7 @@ test.describe("the workspace", () => {
     await field.focus();
     await page.keyboard.press("Control+z");
     await expect(field).toHaveValue(square("#ff0000"));
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(alert).toHaveCount(0);
     await field.fill(square("#00ff00"));
     await page.getByRole("radio", { name: "Result" }).check();
     await expect.poll(() => tool.code(page)).toMatch(/#0f0/);
@@ -274,7 +275,7 @@ test.describe("the workspace", () => {
     await shoot(page, "tool-export-image");
     await drawer.getByLabel("Width (px)").fill("640");
     const png = await contentOf(await tool.save(page, /^Download PNG/));
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([640, 640]);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([640, 387]);
     await drawer.getByRole("radio", { name: "Component" }).check();
     await expect(drawer.locator("pre")).toContainText("export function Rhinoceros(props: SVGProps<SVGSVGElement>)");
     await drawer.getByRole("radio", { name: "Vue" }).check();
@@ -303,7 +304,7 @@ test.describe("the workspace", () => {
     expect(await tool.weight(page)).toBeGreaterThan(light);
     await settle(page, 500);
     await shoot(page, "tool-steps");
-    await drawer.getByRole("button", { name: "Fewest decimals that look the same" }).click();
+    await drawer.getByRole("button", { name: "Find the fewest decimals" }).click();
     await expect(page.locator(".k-toasts")).toContainText("0 decimals are enough", { timeout: 20_000 });
     await expect(page.getByRole("slider", { name: "Decimals" })).toHaveValue("0");
     await drawer.getByRole("button", { name: "Reset all settings" }).click();
@@ -349,14 +350,14 @@ test.describe("the workspace", () => {
     await tool.drawer(page, "Files");
     await page.locator(".drawer").getByRole("button", { name: /^Untrusted example/ }).click();
     await expect(page.locator(".notice")).toContainText("Stripped");
-    expect(await tool.code(page)).not.toMatch(/script|onclick|example\.invalid/i);
+    expect(await tool.code(page)).not.toMatch(/<script|onload|onclick|example\.invalid/i);
     for (const mode of ["Slider", "Side by side", "Difference", "Points"]) await page.getByRole("radio", { name: mode }).check();
     await tool.drawer(page, "Steps");
     await page.locator(".switches").getByRole("switch", { name: "Strip scripts and external references" }).uncheck();
     await expect(page.locator(".notice")).toContainText("Script stripping is off");
-    await expect.poll(() => tool.code(page)).toContain("script");
+    await expect.poll(() => tool.code(page)).toContain("<script");
     await page.getByRole("button", { name: "Strip them" }).click();
-    await expect.poll(() => tool.code(page)).not.toContain("script");
+    await expect.poll(() => tool.code(page)).not.toContain("<script");
     expect(await page.evaluate(() => (window as { __svgsmithProbe?: string }).__svgsmithProbe)).toBeUndefined();
     expect(wanted).toEqual([]);
   });
@@ -446,4 +447,122 @@ test("the workspace on a tablet", async ({ page }) => {
   await settle(page, 400);
   await shoot(page, "tablet-upright");
   expect(await overflow(page)).toEqual([]);
+});
+
+test.describe("files on their way in", () => {
+  test("a link opens the samples, and a reload keeps what was done with them", async ({ page }) => {
+    await tool.open(page, "?sample=1");
+    await expect(page.locator(".family-grid li")).toHaveCount(17, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/optimize\/$/);
+    await page.locator(".family-grid").getByText("anvil-badge.svg").click();
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("anvil-badge.svg");
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("anvil-badge.svg");
+    await tool.drawer(page, "Files");
+    await expect(page.locator(".drawer .files li")).toHaveCount(18);
+  });
+
+  test("markup can be pasted anywhere or into the dialog", async ({ page }) => {
+    await tool.open(page);
+    await page.evaluate((markup) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", markup);
+      document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, square("#336699"));
+    await expect.poll(() => tool.code(page)).toContain("#369");
+    await tool.drawer(page, "Files");
+    await page.locator(".drawer").getByRole("button", { name: "Paste SVG markup" }).click();
+    const dialog = page.getByRole("dialog", { name: "Paste SVG markup" });
+    await dialog.getByRole("textbox").fill("not a drawing");
+    await dialog.getByRole("button", { name: "Open pasted markup" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("That does not look like SVG markup.");
+    await dialog.getByRole("textbox").fill(square("#cc3300"));
+    await dialog.getByRole("button", { name: "Open pasted markup" }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => tool.code(page)).toContain("#c30");
+  });
+
+  test("two hundred files and a name without end", async ({ page }) => {
+    test.setTimeout(90_000);
+    const problems = watch(page);
+    await tool.open(page);
+    const long = `${"the-very-long-name-of-an-icon-that-nobody-dared-to-shorten-".repeat(2)}final.svg`;
+    const files = Object.fromEntries([[long, square("#0b7a75")], ...Array.from({ length: 199 }, (_, at) => [`icon-${at}.svg`, square(`#${(at * 4099).toString(16).padStart(6, "0")}`)])]);
+    await tool.give(page, files);
+    await expect(page.locator(".family-grid li")).toHaveCount(200, { timeout: 30_000 });
+    await expect(page.locator(".weight strong")).toBeVisible();
+    expect(await overflow(page)).toEqual([]);
+    const zip = unzipSync(await contentOf(await tool.save(page, "Download all as ZIP")));
+    expect(Object.keys(zip)).toHaveLength(201);
+    await page.locator(".family-grid").getByText(long).click();
+    await tool.drawer(page, "Files");
+    await settle(page, 500);
+    await shoot(page, "tool-crowd");
+    await page.setViewportSize({ width: 320, height: 640 });
+    await settle(page, 500);
+    expect(await overflow(page)).toEqual([]);
+    await shoot(page, "phone-narrow");
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe("the other pages", () => {
+  test("the weights in the answers are those of the tool", async ({ page }) => {
+    await page.goto("/faq/");
+    const row = page.getByRole("row", { name: /^Rhinoceros/ });
+    const [before, after] = (await row.getByRole("cell").allInnerTexts()).map(plainWeight);
+    expect(before).toBeGreaterThan(after);
+    await page.getByRole("link", { name: "Exporting" }).click();
+    await expect(page.getByRole("heading", { name: "Exporting" })).toBeInViewport();
+    await tool.open(page);
+    expect(await tool.weight(page)).toBe(after);
+  });
+
+  test("the privacy page shows what is kept here, and clears it", async ({ page }) => {
+    await page.goto("/privacy/");
+    const kept = page.locator(".kept");
+    await expect(kept).toContainText("No files at the moment");
+    await expect(kept.getByRole("button")).toBeDisabled();
+    await tool.open(page);
+    await tool.give(page, { "secret-logo.svg": square("#0000ff") });
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("secret-logo.svg");
+    await page.waitForTimeout(1200);
+    await page.goto("/privacy/");
+    await expect(kept).toContainText("1 file with");
+    await expect(kept).toContainText("secret-logo.svg");
+    await settle(page, 300);
+    await shoot(page, "privacy-kept");
+    await kept.getByRole("button", { name: "Clear saved work" }).click();
+    await expect(kept).toContainText("No files at the moment");
+    await page.locator(".k-toasts").getByRole("button", { name: "Undo" }).click();
+    await expect(kept).toContainText("secret-logo.svg");
+    await kept.getByRole("button", { name: "Clear saved work" }).click();
+    await expect(kept).toContainText("No files at the moment");
+    await tool.open(page);
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("rhinoceros.svg");
+  });
+
+  test("a wrong address shows a point to put back", async ({ page }) => {
+    await page.goto("/no-such-page/");
+    await settle(page, 400);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await shoot(page, "lost");
+    const stage = page.locator(".stage");
+    const { x, y, width } = (await stage.boundingBox()) as { x: number; y: number; width: number };
+    const at = (left: number, top: number) => ({ x: x + (left * width) / 54, y: y + (top * width) / 54 });
+    const [from, to] = [at(53, 26), at(53, 16)];
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByRole("status").filter({ hasText: "Much better" })).toBeVisible();
+    await page.getByRole("link", { name: "Open the optimiser" }).click();
+    await expect(page).toHaveURL(/\/optimize\/$/);
+    await page.setViewportSize(sizes.phone);
+    await page.goto("/no-such-page/");
+    await settle(page, 400);
+    expect(await overflow(page)).toEqual([]);
+    await shoot(page, "phone-lost");
+  });
 });

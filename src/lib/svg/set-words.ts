@@ -10,9 +10,9 @@ export const TRAIT_NAMES: Record<Trait, string> = {
 };
 
 /** "0 0 32 32" as people say it: 32 × 32. */
-export function gridText(box: string): string {
+function gridText(box: string): string {
   const [x, y, width, height] = box.split(" ");
-  return Number(x) || Number(y) ? box : `${width} × ${height}`;
+  return Number(x) || Number(y) ? box : `${width}\u00a0×\u00a0${height}`;
 }
 
 /** What is different about one file, in a sentence. */

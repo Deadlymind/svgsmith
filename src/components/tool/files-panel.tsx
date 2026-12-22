@@ -3,11 +3,10 @@ import { ClipboardPaste, FolderOpen, Layers, TriangleAlert, X } from "lucide-rea
 import { useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
-import { amount, changeText } from "@/lib/format";
+import { amount, changeText, sizeText } from "@/lib/format";
 import { MAX_BYTES } from "@/lib/svg/incoming";
 import { svgDataUri } from "@/lib/svg/raster";
 import { loadSample, type Sample, SAMPLES } from "@/lib/svg/samples";
-import { sizeText } from "@/lib/format";
 import type { Results } from "./use-results";
 import type { Desk, Item } from "./use-work";
 
@@ -95,7 +94,10 @@ export function FilesPanel({ desk, results, onOpen, onPaste }: Props) {
           Paste SVG markup
         </button>
       </div>
-      <p className="note">{t("Drop files or whole folders anywhere on the page, up to {limit} each.", { limit: sizeText(MAX_BYTES) })}</p>
+      <p className="note">
+        <span className="by-mouse">{t("Drop files or whole folders anywhere on the page, up to {limit} each.", { limit: sizeText(MAX_BYTES) })}</span>
+        <span className="by-finger">{t("Up to {limit} for each file.", { limit: sizeText(MAX_BYTES) })}</span>
+      </p>
       {items.length ? (
         <ul className="files">
           {items.length > 1 ? (

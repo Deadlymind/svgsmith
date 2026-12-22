@@ -1,14 +1,15 @@
 "use client";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { t } from "@/i18n";
-import { Changed } from "@/components/parts/changed";
-import { Marks, useGlide } from "@/components/parts/marks";
-import type { Points } from "@/components/parts/use-points";
+import { Changed } from "./changed";
+import { Marks, useGlide } from "./marks";
+import type { Points } from "./use-points";
 import { type Grip, type Mark, sameGrip } from "@/lib/svg/grips";
 import { printPath } from "@/lib/svg/path";
 import { shapeAt } from "@/lib/svg/drawing";
 import type { ViewBox } from "@/lib/svg/parse";
 import { type Diff, svgDataUri } from "@/lib/svg/raster";
+import "./stage.css";
 
 /** How close a pointer has to come, in pixels of the screen. */
 const mouse = 14;
@@ -19,17 +20,19 @@ const none: Mark[] = [];
 
 type Props = {
   svg: string;
+  /** What the picture shows. */
+  alt: string;
   box: ViewBox;
   points: Points;
   showPoints: boolean;
   diff: Diff | null;
   /** One step of the arrow keys, in units of the drawing. */
   step: number;
-  onTouch: () => void;
+  onTouch?: () => void;
 };
 
 /** The drawing on the film, with points that can be dragged, chosen with a tap, or walked through with the keyboard. */
-export function Stage({ svg, box, points, showPoints, diff, step, onTouch }: Props) {
+export function Stage({ svg, alt, box, points, showPoints, diff, step, onTouch = () => undefined }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const press = useRef<{ id: number; x: number; y: number; grip: Grip; begun: boolean } | null>(null);
   const [near, setNear] = useState<Grip | null>(null);
@@ -122,7 +125,7 @@ export function Stage({ svg, box, points, showPoints, diff, step, onTouch }: Pro
       onClick={tap}
       onKeyDown={key}
     >
-      <img src={svgDataUri(svg)} alt={t("An iron-plated rhinoceros")} decoding="sync" draggable={false} />
+      <img src={svgDataUri(svg)} alt={alt} decoding="sync" draggable={false} />
       <Changed diff={diff} />
       <Marks marks={marks} box={box} />
       {shape && points.drawing ? (

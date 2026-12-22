@@ -285,7 +285,7 @@ export function Board(props: Props) {
           <button type="button" className="icon-button" aria-label={t("Zoom out")} title={t("Zoom out")} onClick={zoom.out}>
             <Minus size={18} aria-hidden="true" />
           </button>
-          <button type="button" className="board-zoom" aria-label={t("Show at actual size (100%)")} title={t("Show at actual size (100%)")} onClick={zoom.full}>
+          <button type="button" className="board-zoom" title={t("Show at actual size (100%)")} onClick={zoom.full}>
             {view.zoom === null ? t("Fitted") : `${amount(view.zoom * 100)}%`}
           </button>
           <button type="button" className="icon-button" aria-label={t("Zoom in")} title={t("Zoom in")} onClick={zoom.in}>

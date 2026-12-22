@@ -87,7 +87,7 @@ export function hintsOf(source: string): Hints {
 }
 
 /** The switched on steps as SVGO wants them, each followed by `after` when that is given. */
-export function buildConfig(settings: Settings, hints: Hints = NO_HINTS, after?: (id: string) => PluginConfig): Config {
+function buildConfig(settings: Settings, hints: Hints = NO_HINTS, after?: (id: string) => PluginConfig): Config {
   const plugins: PluginConfig[] = [];
   for (const { id } of PLUGINS) {
     if (!settings.plugins[id] || (id === "inlineStyles" && hints.conditional)) continue;

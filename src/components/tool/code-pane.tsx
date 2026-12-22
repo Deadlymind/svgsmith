@@ -12,7 +12,7 @@ const RIM = 12;
 /** A longer text is shown up to here. The files themselves are always whole. */
 const SHOWN = 160_000;
 
-export type Part = { from: number; to: number } | null;
+type Part = { from: number; to: number } | null;
 
 function countLines(text: string): number {
   let lines = 1;

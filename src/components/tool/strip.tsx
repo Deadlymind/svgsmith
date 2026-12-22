@@ -10,7 +10,7 @@ import { Menu } from "./menu";
 import type { Results } from "./use-results";
 import type { Desk } from "./use-work";
 
-export type Weight = { before: number; after: number };
+type Weight = { before: number; after: number };
 
 /** What the file weighs now. The figure itself gets thinner as the file gets lighter. */
 function Scales({ weight: { before, after }, busy }: { weight: Weight; busy: boolean }) {

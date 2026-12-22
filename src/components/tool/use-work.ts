@@ -22,7 +22,9 @@ export type Work = {
 };
 
 /** The drawing the tool opens with on a first visit. It makes room as soon as a real file arrives. */
-export const FIRST = "first";
+const FIRST = "first";
+/** The place in the storage of the browser. The privacy page looks there too. */
+export const DRAFT = "work";
 
 const untouched = (work: Work): boolean => work.items.length === 1 && work.items[0].id === FIRST && work.items[0].source === work.items[0].original;
 
@@ -50,8 +52,6 @@ export type Desk = {
   /** True while the drawing the tool opens with is all there is. */
   sample: boolean;
   add: (files: Incoming[], settings?: Partial<Settings>) => void;
-  /** Files that take the place of everything on the bench. */
-  replace: (files: Incoming[]) => void;
   show: (id: string | null) => void;
   /** `label` joins a row of small changes into one step. "on" goes on with the last step. */
   edit: (source: string, label?: string) => void;
@@ -66,7 +66,7 @@ export function useWork(first: { name: string; source: string }): Desk {
   const history = useHistory<Work>(() => ({ items: [{ id: FIRST, name: first.name, source: first.source, original: first.source }], active: FIRST, settings: DEFAULT_SETTINGS }), 120);
   const { value: work, set: change, amend, reset } = history;
   const sample = untouched(work);
-  const draft = useDraft<Work>("work", sample || !work.items.length ? null : work, (kept) => {
+  const draft = useDraft<Work>(DRAFT, sample || !work.items.length ? null : work, (kept) => {
     const tidied = tidy(kept);
     if (tidied) reset(tidied);
   });
@@ -74,11 +74,11 @@ export function useWork(first: { name: string; source: string }): Desk {
   // Files may arrive before the last draft has been read. They are put on top of it.
   const [early, setEarly] = useState<{ files: Incoming[]; settings?: Partial<Settings> }[]>([]);
   const put = useCallback(
-    (files: Incoming[], settings?: Partial<Settings>, alone = false) => {
+    (files: Incoming[], settings?: Partial<Settings>) => {
       if (!files.length) return;
       const fresh = files.map(({ name, text }): Item => ({ id: newId(), name, source: text, original: text }));
       change((now) => {
-        const kept = alone || untouched(now) ? [] : now.items;
+        const kept = untouched(now) ? [] : now.items;
         // A second click on the same sample, or a file dropped twice, shows the one that is already there.
         const there = (one: Item) => kept.find((item) => item.name === one.name && item.original === one.original && item.source === one.source);
         const added = fresh.filter((one) => !there(one));
@@ -130,7 +130,6 @@ export function useWork(first: { name: string; source: string }): Desk {
     draft,
     sample,
     add,
-    replace: (files) => put(files, undefined, true),
     show: (id) => amend((now) => (now.active === id ? now : { ...now, active: id })),
     edit: (source, label) => {
       const next = (now: Work): Work => {

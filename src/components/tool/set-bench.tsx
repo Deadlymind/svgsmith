@@ -1,5 +1,5 @@
 "use client";
-import { Copy, Download, Wand2 } from "lucide-react";
+import { ChevronDown, Copy, Download, Wand2 } from "lucide-react";
 import { type CSSProperties, useId, useMemo, useState } from "react";
 import { plural, t } from "@/i18n";
 import { copy, save, toast } from "@/kit";
@@ -15,6 +15,7 @@ import type { Ready } from "./actions";
 import type { Looks } from "./bench";
 import { CodeBlock } from "./code-block";
 import { Divider } from "./divider";
+import { Menu } from "./menu";
 import { useMeasured } from "./use-measured";
 import type { Results } from "./use-results";
 import type { Desk } from "./use-work";
@@ -151,18 +152,25 @@ export function SetBench({ desk, results, ready, looks, look, onLook }: Props) {
                   : t("Grid, line width, line ends, colours and optical size agree.")}
           </p>
           {traits.length ? (
-            <button type="button" className="button small" onClick={() => match(traits)}>
-              <Wand2 size={16} aria-hidden="true" />
-              Make them match
-            </button>
-          ) : null}
-          {traits.length > 1 ? (
-            <div className="traits">
-              {traits.map((trait) => (
-                <button key={trait} type="button" className="plain-button" onClick={() => match([trait])}>
-                  {t("Only {trait}", { trait: t(TRAIT_NAMES[trait]) })}
-                </button>
-              ))}
+            <div className="family-match">
+              <button type="button" className="button small" onClick={() => match(traits)}>
+                <Wand2 size={16} aria-hidden="true" />
+                Make them match
+              </button>
+              {traits.length > 1 ? (
+                <Menu label={t("Match only one thing")} button={<ChevronDown size={18} aria-hidden="true" />}>
+                  <ul>
+                    {traits.map((trait) => (
+                      <li key={trait}>
+                        <button type="button" onClick={() => match([trait])}>
+                          <span>{t(TRAIT_NAMES[trait])}</span>
+                          <small>{plural(shown.filter((one) => one.trait === trait && one.fixable).length, "{count} file", "{count} files")}</small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </Menu>
+              ) : null}
             </div>
           ) : null}
         </div>

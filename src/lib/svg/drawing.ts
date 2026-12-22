@@ -62,7 +62,7 @@ const ROUND = 0.5522847498;
 const n = (value: number) => num(value, 6);
 
 /** The path data that draws the same as a basic shape. Null when the element draws nothing or uses percentages. */
-export function pathOf(tag: Tag, kind: ShapeKind): string | null {
+function pathOf(tag: Tag, kind: ShapeKind): string | null {
   if (kind === "path") return attribute(tag, "d");
   if (kind === "line") {
     const [x1, y1, x2, y2] = [number(tag, "x1"), number(tag, "y1"), number(tag, "x2"), number(tag, "y2")];
@@ -297,6 +297,20 @@ function turns(a: number, b: number, c: number, d: number): number[] {
     if (under >= 0) roots.push((-q + Math.sqrt(under)) / (2 * p), (-q - Math.sqrt(under)) / (2 * p));
   }
   return roots.filter((t) => t > 0 && t < 1).map(at);
+}
+
+/**
+ * A browser measures in pixels, and is always off by a hair. Where the shapes themselves say nearly the same,
+ * their exact edge counts.
+ */
+export function snapBox(measured: ViewBox, exact: ViewBox | null): ViewBox {
+  if (!exact) return measured;
+  const near = Math.max(measured.width, measured.height) * 0.004;
+  const pick = (one: number, other: number) => (Math.abs(one - other) <= near ? other : one);
+  const [left, top] = [pick(measured.x, exact.x), pick(measured.y, exact.y)];
+  const right = pick(measured.x + measured.width, exact.x + exact.width);
+  const bottom = pick(measured.y + measured.height, exact.y + exact.height);
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /**

@@ -35,7 +35,7 @@ export const UNSAFE_MARKUP = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlin
 </svg>
 `;
 
-export const RHINOCEROS = "/samples/rhinoceros.svg";
+const RHINOCEROS = "/samples/rhinoceros.svg";
 
 export const SAMPLES: Sample[] = [
   { id: "rhinoceros", label: "Rhinoceros", hint: "Riveted plates, exported by a wasteful drawing program", from: RHINOCEROS },

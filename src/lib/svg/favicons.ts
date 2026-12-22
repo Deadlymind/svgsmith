@@ -15,7 +15,7 @@ export const FAVICON_SIZES = [
 export type FaviconSize = (typeof FAVICON_SIZES)[number]["size"];
 
 /** What belongs in the <head> of the page for these files. */
-export function faviconHtml(sizes: readonly FaviconSize[]): string {
+function faviconHtml(sizes: readonly FaviconSize[]): string {
   const lines = ['<link rel="icon" href="/icon.svg" type="image/svg+xml">'];
   for (const { size, file } of FAVICON_SIZES) {
     if (!sizes.includes(size) || size > 180) continue;

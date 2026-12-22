@@ -37,49 +37,12 @@
   align-items: center;
 }
 
-.stage {
-  position: relative;
+.hero .stage {
   grid-row: 3;
   grid-column: 1 / -1;
   place-self: center;
-  container-type: inline-size;
   /* Whole pixels per unit keep the grid sharp. */
   width: round(down, min(100%, max(300px, calc((100dvh - 392px) * var(--ratio)))), 48px);
-  aspect-ratio: var(--ratio);
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.stage:focus-visible {
-  outline-offset: 10px;
-}
-.stage[data-near] {
-  cursor: grab;
-}
-.stage[data-moving] {
-  cursor: grabbing;
-}
-/* One field of the film is one unit of the drawing: without decimals every point sits on a crossing. */
-.stage::before {
-  --u: calc(100cqw / var(--units));
-  --thin: color-mix(in srgb, var(--guide) 15%, transparent);
-  --thick: color-mix(in srgb, var(--guide) 34%, transparent);
-  content: "";
-  position: absolute;
-  inset: calc(var(--u) * -80);
-  pointer-events: none;
-  background:
-    linear-gradient(var(--thick) 1px, transparent 1px) 0 0 / calc(var(--u) * 10) calc(var(--u) * 10),
-    linear-gradient(90deg, var(--thick) 1px, transparent 1px) 0 0 / calc(var(--u) * 10) calc(var(--u) * 10),
-    linear-gradient(var(--thin) 1px, transparent 1px) 0 0 / var(--u) var(--u),
-    linear-gradient(90deg, var(--thin) 1px, transparent 1px) 0 0 / var(--u) var(--u);
-}
-.stage img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
 }
 
 .hero-ruler {
@@ -162,13 +125,19 @@
   transition: translate 0.2s;
 }
 
+/* In low windows the drawing is small. At the side it leaves room for the title block. */
+@media (max-width: 1500px) {
+  .hero .stage {
+    justify-self: start;
+  }
+}
 @media (max-width: 1180px) {
   .hero-film {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
     align-content: start;
   }
-  .stage {
+  .hero .stage {
     grid-row: auto;
     width: round(down, 100%, 48px);
     margin-block: 8px;

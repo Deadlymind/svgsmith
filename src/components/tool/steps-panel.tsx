@@ -149,31 +149,13 @@ export function StepsPanel({ desk, steps, of, weight, sources }: Props) {
         </div>
         <p className="note">{preset ? t(PRESETS.find(({ id }) => id === preset)?.hint ?? "") : t("Custom: you have changed individual options.")}</p>
       </fieldset>
-      <button type="button" className="button small wide" disabled={search !== null || !sources.length} aria-busy={search !== null} onClick={() => void lightest()}>
+      <button type="button" className="button small wide" title={t("The coarsest rounding at which no pixel changes")} disabled={search !== null || !sources.length} aria-busy={search !== null} onClick={() => void lightest()}>
         <Feather size={17} aria-hidden="true" />
-        {search === null ? t("Fewest decimals that look the same") : plural(search, "Trying {count} decimal…", "Trying {count} decimals…")}
+        {search === null ? t("Find the fewest decimals") : plural(search, "Trying {count} decimal…", "Trying {count} decimals…")}
       </button>
-      <div className="switches">
-        <label className="switch">
-          <input type="checkbox" role="switch" checked={settings.multipass} onChange={(event) => desk.set({ multipass: event.currentTarget.checked })} />
-          <span>Multipass</span>
-          <small>Repeats the optimisation until the file stops shrinking.</small>
-        </label>
-        <label className="switch">
-          <input type="checkbox" role="switch" checked={settings.pretty} onChange={(event) => desk.set({ pretty: event.currentTarget.checked })} />
-          <span>Prettify output</span>
-          <small>{t(HINTS.pretty)}</small>
-        </label>
-        <label className="switch">
-          <input type="checkbox" role="switch" checked={settings.sanitize} onChange={(event) => desk.set({ sanitize: event.currentTarget.checked })} />
-          <span>Strip scripts and external references</span>
-          <small>{t(HINTS.clean)}</small>
-        </label>
-      </div>
-
       <div className="steps-title">
         <h3>What each step took off</h3>
-        <button type="button" className="plain-button" aria-pressed={explain} onClick={() => setExplain((before) => !before)}>
+        <button type="button" className="plain-button" onClick={() => setExplain((before) => !before)}>
           {explain ? t("Hide the explanations") : t("Explain the steps")}
         </button>
       </div>
@@ -212,6 +194,27 @@ export function StepsPanel({ desk, steps, of, weight, sources }: Props) {
           </button>
         ) : null}
       </details>
+
+      <section className="field">
+        <h3>The whole file</h3>
+        <div className="switches">
+          <label className="switch">
+            <input type="checkbox" role="switch" checked={settings.multipass} onChange={(event) => desk.set({ multipass: event.currentTarget.checked })} />
+            <span>Multipass</span>
+            <small>Repeats the optimisation until the file stops shrinking.</small>
+          </label>
+          <label className="switch">
+            <input type="checkbox" role="switch" checked={settings.pretty} onChange={(event) => desk.set({ pretty: event.currentTarget.checked })} />
+            <span>Prettify output</span>
+            <small>{t(HINTS.pretty)}</small>
+          </label>
+          <label className="switch">
+            <input type="checkbox" role="switch" checked={settings.sanitize} onChange={(event) => desk.set({ sanitize: event.currentTarget.checked })} />
+            <span>Strip scripts and external references</span>
+            <small>{t(HINTS.clean)}</small>
+          </label>
+        </div>
+      </section>
     </>
   );
 }

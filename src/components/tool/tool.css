@@ -4,6 +4,8 @@
 */
 body:has(.tool) {
   --gutter: 18px;
+  /* Messages lie on the code, not on the ruler. */
+  --k-toast-align: end;
 }
 .tool {
   display: grid;
@@ -37,6 +39,8 @@ body:has(.tool) {
   min-width: 0;
 }
 .button.wide {
+  flex-wrap: wrap;
+  gap: 2px 9px;
   width: 100%;
 }
 .narrow-only {
@@ -212,7 +216,7 @@ body:has(.tool) {
 }
 .drawer-close {
   position: absolute;
-  top: 10px;
+  top: 16px;
   inset-inline-end: 10px;
 }
 .panel-head {
@@ -611,6 +615,7 @@ input[type="range"] {
   outline-offset: -1px;
 }
 .board {
+  container: board / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -629,6 +634,9 @@ input[type="range"] {
   display: flex;
   align-items: center;
   gap: 7px;
+}
+.modes label {
+  flex: none;
 }
 .modes em {
   font-style: normal;
@@ -806,6 +814,13 @@ button.verdict {
 .divide:focus-visible {
   outline-offset: -3px;
 }
+/* Colours are judged without points on them. They are back as soon as the pointer is. */
+.tool:is([data-panel="edit"], [data-panel="export"]) .canvas:not(:hover, :focus-within) :is(.marks, .ring) {
+  opacity: 0;
+}
+.canvas :is(.marks, .ring) {
+  transition: opacity 0.15s;
+}
 .pair {
   flex: 1;
   min-height: 0;
@@ -818,6 +833,21 @@ button.verdict {
 .board-foot {
   min-height: 54px;
   padding-block: 6px;
+}
+/* What stands here changes with every click. The drawing above it must not move for that. */
+@container board (max-width: 590px) {
+  .board-foot {
+    min-height: 98px;
+    align-content: space-evenly;
+  }
+}
+@container board (max-width: 500px) {
+  .modes label:not(:has(:checked)) em {
+    display: none;
+  }
+  .ruler-stops span:not([data-now]) small {
+    display: none;
+  }
 }
 .board-hint {
   flex: 1 1 200px;
@@ -996,12 +1026,9 @@ button.verdict {
   flex: 1 1 220px;
   font: 600 19px/1.25 var(--display);
 }
-.traits {
+.family-match {
   display: flex;
-  flex-wrap: wrap;
-  flex-basis: 100%;
-  gap: 0 18px;
-  font-size: 15px;
+  gap: 2px;
 }
 .family-grid {
   flex: 1;
@@ -1127,16 +1154,16 @@ button.verdict {
 .empty {
   grid-area: bench;
   display: grid;
-  align-content: center;
+  align-content: safe center;
   justify-items: start;
   gap: 18px;
-  max-width: 640px;
+  width: min(640px, 100%);
   margin-inline: auto;
   padding: 24px;
   overflow: auto;
 }
 .empty h2 {
-  font-size: clamp(34px, 4.6vw, 64px);
+  font-size: clamp(32px, 3.6vw, 52px);
 }
 .empty .samples {
   width: 100%;
@@ -1202,6 +1229,10 @@ button.verdict {
 
 /* On a phone: the drawing on top, a sheet below it, then the weight with the way out, then the tabs. */
 @media (max-width: 760px) {
+  body:has(.tool) {
+    /* Above the weight and the tabs */
+    --k-toast-bottom: 132px;
+  }
   .tool {
     grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr);
     grid-template-areas:
@@ -1291,7 +1322,7 @@ button.verdict {
     padding: 10px 16px 28px;
   }
   .drawer-close {
-    top: 8px;
+    top: 10px;
   }
   .drawer > .panel-head {
     padding-inline-end: 44px;
@@ -1312,7 +1343,7 @@ button.verdict {
 
   .board {
     display: grid;
-    grid-template: auto auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
+    grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
   }
   .board-head:not(.family-check),
   .board-foot {
@@ -1321,12 +1352,6 @@ button.verdict {
   .modes {
     grid-area: 1 / 1;
     padding: 6px 0 0 8px;
-  }
-  .modes label {
-    flex: none;
-  }
-  .modes label:not(:has(:checked)) em {
-    display: none;
   }
   .modes span {
     min-width: 44px;
@@ -1372,22 +1397,29 @@ button.verdict {
   .board-hint {
     display: none;
   }
+  .board-ruler {
+    grid-area: 5 / 1 / auto / -1;
+    padding: 0 12px 4px;
+  }
+  /* It takes the place of the ruler, so that the drawing stays where it is under the finger. */
   .inspector {
     grid-area: 5 / 1 / auto / -1;
-    gap: 0 6px;
+    flex-wrap: nowrap;
+    gap: 0 5px;
     padding: 4px 8px;
+    border-top: 1px solid var(--line);
+  }
+  .board:has(.inspector) .board-ruler {
+    visibility: hidden;
   }
   .inspector-what {
     margin-inline-end: auto;
     padding-inline-start: 4px;
+    line-height: 1.25;
   }
   .inspector .input {
-    width: 76px;
-    min-height: 40px;
-  }
-  .board-ruler {
-    grid-area: 6 / 1 / auto / -1;
-    padding: 0 12px 4px;
+    width: 72px;
+    padding-inline: 8px;
   }
   .family-check {
     grid-area: 1 / 1 / auto / -1;
@@ -1401,9 +1433,12 @@ button.verdict {
     font-size: 17px;
   }
   /* A sheet takes the room of everything that is not the drawing. */
-  .tool[data-panel]:not([data-start]) :is(.modes, .board-view),
+  .tool[data-panel]:not([data-start]) :is(.modes, .board-view, .marks, .ring, .inspector),
   .tool[data-panel]:not([data-start], [data-panel="steps"]) .board-ruler {
     display: none;
+  }
+  .tool[data-panel="steps"]:not([data-start]) .board-ruler {
+    visibility: visible;
   }
   /* Smaller letters would make an iPhone zoom in. */
   .editor {

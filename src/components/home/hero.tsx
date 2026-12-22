@@ -16,7 +16,7 @@ import { DEFAULT_SETTINGS } from "@/lib/svg/plugins";
 import type { Diff } from "@/lib/svg/raster";
 import { useLocale } from "@/use-locale";
 import type { Rhinoceros } from "./data";
-import { Stage } from "./stage";
+import { Stage } from "@/components/parts/stage";
 import { useToolDoor } from "./use-tool-door";
 import "@/components/parts/code.css";
 
@@ -140,7 +140,7 @@ export function Hero({ sample, start }: { sample: Rhinoceros; start: number }) {
             Edit the rhinoceros
           </button>
         </div>
-        <Stage svg={output} box={box} points={points} showPoints={showPoints} diff={showChanged ? (diff ?? null) : null} step={0.1} onTouch={warmUp} />
+        <Stage svg={output} alt={t("An iron-plated rhinoceros")} box={box} points={points} showPoints={showPoints} diff={showChanged ? (diff ?? null) : null} step={0.1} onTouch={warmUp} />
         <p className="unseen" id="stage-keys">
           Page Up and Page Down choose a point, the arrow keys move it, Delete removes it.
         </p>

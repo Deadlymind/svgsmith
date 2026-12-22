@@ -16,12 +16,10 @@ export const multiply = (outer: Matrix, inner: Matrix): Matrix => [
 
 export const apply = (m: Matrix, x: number, y: number): Point => ({ x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] });
 
-export const determinant = (m: Matrix): number => m[0] * m[3] - m[1] * m[2];
+const determinant = (m: Matrix): number => m[0] * m[3] - m[1] * m[2];
 
 /** How much longer a line gets on average, which is what happens to the width of a stroke. */
 export const scaleOf = (m: Matrix): number => Math.sqrt(Math.abs(determinant(m)));
-
-export const isIdentity = (m: Matrix): boolean => m.every((value, index) => Math.abs(value - IDENTITY[index]) < 1e-9);
 
 /** Null for a transformation that flattens everything to a line. */
 export function invert(m: Matrix): Matrix | null {

@@ -1,7 +1,7 @@
 "use client";
 import { plural, t } from "@/i18n";
 import { copy, save, toast } from "@/kit";
-import { changeText } from "@/lib/format";
+import { changeText, sizeText } from "@/lib/format";
 import { inBackground } from "@/lib/svg/background";
 import type { Outcome, Result } from "@/lib/svg/engine";
 import { baseName, buildZip, uniqueNames } from "@/lib/svg/files";
@@ -44,13 +44,12 @@ export function actionsOf(desk: Desk, results: Results, onError: () => void): Ac
       const verdict = { same: "yes", traces: "yes", different: "no", unknown: "not checked" } as const;
       const rows = entries.map(({ item, outcome }) => ({ name: item.name, result: isResult(outcome) ? outcome : null, verdict: verdict[results.verdict(item)] }));
       const zip = await buildZip([...good.map(({ result }, index) => ({ name: names[index], data: result.output })), ...savingsSummaries(rows)]);
-      save(zip, "svgsmith.zip");
+      save(zip, "svgsmith.zip", { quiet: true });
       const [before, after] = [good.reduce((sum, { result }) => sum + result.before.raw, 0), good.reduce((sum, { result }) => sum + result.after.raw, 0)];
       const missing = entries.length - good.length;
-      toast(t("{percent} overall. A savings summary is inside the ZIP.", { percent: changeText(before, after) }), {
-        id: "zip",
-        description: missing ? plural(missing, "{count} file could not be optimised", "{count} files could not be optimised") : undefined,
-      });
+      const words = [t("{percent} overall. A savings summary is inside the ZIP.", { percent: changeText(before, after) })];
+      if (missing) words.push(plural(missing, "{count} file could not be optimised", "{count} files could not be optimised"));
+      toast[missing ? "error" : "success"](plural(good.length, "{count} file zipped: {before} → {after}", "{count} files zipped: {before} → {after}", { before: sizeText(before), after: sizeText(after) }), { id: "saved", description: words.join(" ") });
     } catch {
       toast.error(t("The ZIP could not be created."));
     }

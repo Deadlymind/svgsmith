@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { boundsOf, type Drawing, pointsOf, readDrawing, removeShape, toShape, writeShape } from "./drawing";
+import { boundsOf, type Drawing, pointsOf, readDrawing, removeShape, snapBox, toShape, writeShape } from "./drawing";
 import { moveNode, outlines, removeNode } from "./path";
 
 const read = (body: string, root = 'viewBox="0 0 24 24"'): Drawing => {
@@ -12,6 +12,16 @@ const corner = (drawing: Drawing, shape = 0, node = 0) => {
   const { x, y } = pointsOf(drawing.shapes[shape])[0].nodes[node];
   return [Number(x.toFixed(4)), Number(y.toFixed(4))];
 };
+
+describe("snapBox", () => {
+  it("takes the exact edge where both agree, and what was seen where they do not", () => {
+    const exact = { x: 5, y: 5, width: 14, height: 14 };
+    expect(snapBox({ x: 4.99, y: 4.99, width: 14.02, height: 14.02 }, exact)).toEqual(exact);
+    // The tip of a mitred corner reaches further than half of the line.
+    expect(snapBox({ x: 4.99, y: 2.5, width: 14.02, height: 16.51 }, exact)).toEqual({ x: 5, y: 2.5, width: 14, height: 16.5 });
+    expect(snapBox({ x: 1, y: 2, width: 3, height: 4 }, null)).toEqual({ x: 1, y: 2, width: 3, height: 4 });
+  });
+});
 
 describe("readDrawing", () => {
   it("finds what is drawn and leaves out what is only defined", () => {

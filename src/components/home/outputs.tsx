@@ -155,7 +155,7 @@ export function Outputs({ icons }: { icons: SmithyIcon[] }) {
         <li className="out-icons" data-port>
           <h3>Favicon set</h3>
           <div className="out-sizes" aria-hidden="true">
-            {[16, 32, 48, 96, 180].map((size) => (
+            {[16, 32, 48, 96].map((size) => (
               <img key={size} src={svgDataUri(svg)} alt="" width={size} height={size} />
             ))}
           </div>
