@@ -26,7 +26,7 @@ const FIRST = "first";
 /** The place in the storage of the browser. The privacy page looks there too. */
 export const DRAFT = "work";
 
-const untouched = ({ items: [first, ...others] }: Work, name: string): boolean => first?.id === FIRST && !others.length && first.source === first.original && name !== "";
+const untouched = ({ items: [first, ...others] }: Work, name: string): boolean => first?.id === FIRST && !others.length && first.source === first.original && first.name === name;
 
 let made = 0;
 const newId = (): string => {
@@ -87,7 +87,7 @@ export function useWork(first: { name: string; source: string }): Desk {
   const [touched, setTouched] = useState(false);
   if (!sample && !touched) setTouched(true);
   const empty = !work.items.length;
-  const draft = useDraft<Work>(DRAFT, empty || sample ? null : work, (kept) => {
+  const draft = useDraft<Work>(DRAFT, empty || (sample && !touched) ? null : work, (kept) => {
     const tidied = tidy(kept);
     if (tidied) reset(tidied);
   });
@@ -97,12 +97,12 @@ export function useWork(first: { name: string; source: string }): Desk {
   const { ready, forget } = draft;
   // Whoever removes the last file, by a button or by Redo, finds nothing of it in the browser any more.
   useEffect(() => {
-    if (ready && empty && early.length) void forget();
-  }, [ready, empty, forget, early.length]);
+    if (ready && empty) void forget();
+  }, [ready, empty, forget]);
   const put = useCallback(
     (next: (now: Work) => Work, label?: string) => {
-      change(next, label);
-      if (!ready && label === "never") setEarly((now) => [...now, { next, label }]);
+      if (ready) change(next, label);
+      else setEarly((now) => [...now, { next, label }]);
     },
     [ready, change],
   );
