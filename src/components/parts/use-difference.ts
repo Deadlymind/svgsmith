@@ -26,6 +26,8 @@ export type Compared = {
 
 export function useDifference(before: string | null, after: string | null, wait = 120): Compared {
   const [entry, setEntry] = useState<{ before: string; after: string; diff: Diff | null } | null>(null);
+  // Nothing to compare: whatever comes next has nothing to do with the last pair.
+  if (before === null && entry) setEntry(null);
   useEffect(() => {
     if (before === null || after === null) return;
     let live = true;

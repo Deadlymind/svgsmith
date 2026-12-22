@@ -20,11 +20,16 @@ import { Stage } from "@/components/parts/stage";
 import { useToolDoor } from "./use-tool-door";
 import "@/components/parts/code.css";
 
-/** What the optimiser makes of an edited drawing. The untouched one comes with the page, for every number of decimals. */
+/**
+ * What the optimiser makes of an edited drawing. The untouched one comes with the page, for every number of decimals.
+ * `from` is the drawing that `output` was made of. While somebody drags a point it is a moment behind.
+ */
 function useCut(source: string, precision: number, { source: original, cuts }: Rhinoceros) {
   const engine = useRef<Engine | null>(null);
   const [made, setMade] = useState<{ source: string; precision: number; output: string } | null>(null);
   const untouched = source === original;
+  // What was made of an edit that has been taken back says nothing about the next one.
+  if (untouched && made) setMade(null);
   useEffect(() => () => engine.current?.stop(), []);
   useEffect(() => {
     if (untouched) return;
@@ -43,8 +48,8 @@ function useCut(source: string, precision: number, { source: original, cuts }: R
     engine.current = createEngine();
     void engine.current.process(original, { ...DEFAULT_SETTINGS, precision });
   };
-  if (untouched) return { output: cuts[precision], precision, warmUp };
-  return { output: made?.output ?? cuts[precision], precision: made?.precision ?? precision, warmUp };
+  if (untouched || !made) return { from: original, output: cuts[precision], precision, warmUp };
+  return { from: made.source, output: made.output, precision: made.precision, warmUp };
 }
 
 /** Which stops of the ruler change pixels, found out one after the other once the page is quiet. */
@@ -107,14 +112,14 @@ export function Hero({ sample, start }: { sample: Rhinoceros; start: number }) {
   const [precision, setPrecision] = useState(start);
   const [showPoints, setShowPoints] = useState(true);
   const [showChanged, setShowChanged] = useState(true);
-  const { output, precision: shownPrecision, warmUp } = useCut(work.value, precision, sample);
+  const { from: source, output, precision: shownPrecision, warmUp } = useCut(work.value, precision, sample);
   const change = (next: string, how: How) => (how === "on" ? work.amend(next) : work.set(next, how === "nudge" ? "nudge" : undefined));
   const points = usePoints({ source: work.value, output, digits: 2, change });
 
   const untouched = work.value === sample.source;
   const stops = useStops(sample, start);
-  const edited = useDifference(untouched ? null : work.value, untouched ? null : output, 160);
-  const diff = untouched ? stops[precision] : (edited.diff ?? edited.last);
+  const edited = useDifference(untouched ? null : source, untouched ? null : output, 160);
+  const diff = untouched ? stops[precision] : (edited.diff ?? edited.last ?? stops[shownPrecision]);
 
   const bytes = bytesOf(output);
   const weight = amount(bytes);
