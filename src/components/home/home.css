@@ -1,0 +1,221 @@
+/* The first screen: drawing on film, code on paper */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 34vw, 600px);
+  min-height: calc(100dvh - var(--head));
+}
+.hero-film {
+  position: relative;
+  overflow: clip;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 12px 40px;
+  padding: 30px var(--gutter) 26px;
+}
+.hero-film > :not(.stage) {
+  position: relative;
+  z-index: 1;
+}
+.hero h1 {
+  grid-column: 1 / -1;
+  font-size: clamp(44px, 5.9vw, 104px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+.hero-lead {
+  max-width: 54ch;
+  align-self: center;
+  font-size: 18px;
+  line-height: 1.45;
+}
+.hero-doors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.stage {
+  position: relative;
+  grid-column: 1 / -1;
+  place-self: center;
+  container-type: inline-size;
+  /* Whole pixels per unit keep the grid sharp. */
+  width: round(down, min(100%, max(300px, calc((100dvh - 390px) * var(--ratio)))), 48px);
+  aspect-ratio: var(--ratio);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stage:focus-visible {
+  outline-offset: 10px;
+}
+.stage[data-near] {
+  cursor: grab;
+}
+.stage[data-moving] {
+  cursor: grabbing;
+}
+/* One field of the film is one unit of the drawing: without decimals every point sits on a crossing. */
+.stage::before {
+  --u: calc(100cqw / var(--units));
+  --thin: color-mix(in srgb, var(--guide) 15%, transparent);
+  --thick: color-mix(in srgb, var(--guide) 34%, transparent);
+  content: "";
+  position: absolute;
+  inset: calc(var(--u) * -80);
+  pointer-events: none;
+  background:
+    linear-gradient(var(--thick) 1px, transparent 1px) 0 0 / calc(var(--u) * 10) calc(var(--u) * 10),
+    linear-gradient(90deg, var(--thick) 1px, transparent 1px) 0 0 / calc(var(--u) * 10) calc(var(--u) * 10),
+    linear-gradient(var(--thin) 1px, transparent 1px) 0 0 / var(--u) var(--u),
+    linear-gradient(90deg, var(--thin) 1px, transparent 1px) 0 0 / var(--u) var(--u);
+}
+.stage img,
+.changed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.marks-shape {
+  stroke: var(--hot);
+  stroke-width: 2px;
+}
+.ring {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border: 2.5px solid var(--ink);
+  background: color-mix(in srgb, var(--hot) 30%, transparent);
+  touch-action: none;
+}
+.ring:not([data-part="node"]) {
+  border-radius: 50%;
+}
+.ring.hover {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-width: 1.5px;
+  pointer-events: none;
+}
+/* A fingertip is larger than what it wants to take hold of. */
+.ring::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+}
+
+.hero-ruler {
+  align-self: end;
+}
+.hero-readout {
+  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+  min-height: 44px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.hero-changed input:checked {
+  border-color: var(--mark);
+  background: var(--mark);
+}
+.hero-back {
+  display: flex;
+}
+
+.hero-file {
+  display: grid;
+  grid-template-rows: auto auto minmax(180px, 1fr);
+  padding: 30px clamp(20px, 2.4vw, 40px) 0;
+  background: var(--sheet);
+  border-inline-start: 1px solid var(--ink);
+}
+.hero-weight {
+  font: 600 25px/1 var(--display);
+}
+.hero-weight strong {
+  display: inline-block;
+  margin-inline-end: 0.06em;
+  font-size: clamp(64px, 6.7vw, 118px);
+  line-height: 0.86;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  transition:
+    font-weight 0.2s,
+    font-stretch 0.2s;
+}
+.hero-was {
+  margin: 12px 0 20px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.hero-code {
+  contain: size;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 17px;
+}
+.hero-code code {
+  position: relative;
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-all;
+  transition: translate 0.2s;
+}
+.hero-code i {
+  color: var(--hot-text);
+  font-style: normal;
+  font-weight: 700;
+}
+.hero-code mark {
+  background: color-mix(in srgb, var(--guide) 24%, transparent);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (max-width: 1180px) {
+  .hero-film {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-content: start;
+  }
+  .stage {
+    width: round(down, 100%, 48px);
+    margin-block: 8px;
+  }
+}
+@media (max-width: 860px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .hero-file {
+    grid-template-rows: auto auto 300px;
+    border-block-start: 1px solid var(--ink);
+    border-inline-start: 0;
+    padding-inline: var(--gutter);
+  }
+}
+@media (max-width: 760px) {
+  .hero-film {
+    gap: 14px;
+    padding-block: 20px 24px;
+  }
+  .hero-lead {
+    font-size: 17px;
+  }
+  .hero-doors .button {
+    flex: 1 1 auto;
+  }
+}

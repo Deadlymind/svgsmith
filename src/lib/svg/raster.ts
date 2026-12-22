@@ -1,3 +1,4 @@
+import { picture } from "@/kit/picture";
 import { ensureXmlns, num, parseSvg, readDimensions, serializeSvg, type ViewBox } from "./parse";
 
 /**
@@ -80,41 +81,31 @@ export async function rasterize(svg: string, options: RasterOptions): Promise<HT
   return canvas;
 }
 
-export function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) reject(new Error("The browser could not encode the image."));
-        else if (blob.type !== type) reject(new Error(`This browser cannot save ${type.replace("image/", "").toUpperCase()} files.`));
-        else resolve(blob);
-      },
-      type,
-      quality,
-    );
-  });
+/** A canvas as a file. Browsers fall back to PNG for formats they cannot write, which nobody asked for. */
+export async function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
+  const blob = await picture(canvas, type, quality);
+  if (blob.type !== type) throw new Error(`This browser cannot save ${type.replace("image/", "").toUpperCase()} files.`);
+  return blob;
 }
 
 // ---------------------------------------------------------------------------------------------
 // Pixel difference
 
 export type Diff = {
-  /** Share of pixels whose colour moved noticeably, from 0 to 1. */
+  /** Pixels whose colour moved noticeably, and how many there are in all. */
   changed: number;
-  /** Largest change in any channel of any pixel, from 0 to 255. */
-  maxDelta: number;
-  /** The two images no longer have the same proportions. */
+  pixels: number;
+  /** The two pictures no longer have the same proportions. */
   ratioChanged: boolean;
-  /** "same": no visible change. "minor": a trace along edges. "different": worth a look. */
-  verdict: "same" | "minor" | "different";
-  /** PNG of the changed pixels in magenta over a faint copy of the original. */
-  image: string;
-  width: number;
-  height: number;
+  /** The changed pixels in magenta with a rim of one pixel, so that a single one can be seen. Everything else is see-through. */
+  marks: ImageData;
 };
 
-const DIFF_SIDE = 320;
+/** The longer side of the pictures that are compared. */
+export const CHECK_SIDE = 960;
+const MARK = [224, 0, 176, 255];
 /** A channel has to move this far (out of 255) for a pixel to count as changed. */
-const DIFF_THRESHOLD = 48;
+const THRESHOLD = 48;
 
 async function renderForDiff(svg: string, width: number, height: number): Promise<{ data: Uint8ClampedArray; ratio: number }> {
   const prepared = prepare(svg);
@@ -134,18 +125,12 @@ async function renderForDiff(svg: string, width: number, height: number): Promis
  */
 export async function compareSvgs(before: string, after: string): Promise<Diff> {
   const reference = prepare(before);
-  const scale = DIFF_SIDE / Math.max(reference.width, reference.height);
+  const scale = CHECK_SIDE / Math.max(reference.width, reference.height);
   const width = Math.max(8, Math.round(reference.width * scale));
   const height = Math.max(8, Math.round(reference.height * scale));
   const [a, b] = await Promise.all([renderForDiff(before, width, height), renderForDiff(after, width, height)]);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d")!;
-  const out = ctx.createImageData(width, height);
-  let changedPixels = 0;
-  let maxDelta = 0;
+  const marks = new ImageData(width, height);
+  let changed = 0;
   for (let i = 0; i < a.data.length; i += 4) {
     const aa = a.data[i + 3];
     const ba = b.data[i + 3];
@@ -154,26 +139,21 @@ export async function compareSvgs(before: string, after: string): Promise<Diff> 
       const d = Math.abs((a.data[i + c] * aa - b.data[i + c] * ba) / 255);
       if (d > delta) delta = d;
     }
-    if (delta > maxDelta) maxDelta = delta;
-    if (delta > DIFF_THRESHOLD) {
-      changedPixels += 1;
-      out.data[i] = 255;
-      out.data[i + 1] = 0;
-      out.data[i + 2] = 200;
-      out.data[i + 3] = 255;
-    } else {
-      // A faint grey ghost of the original gives the changed pixels some context.
-      const grey = 0.299 * a.data[i] + 0.587 * a.data[i + 1] + 0.114 * a.data[i + 2];
-      out.data[i] = out.data[i + 1] = out.data[i + 2] = 128 + (grey - 128) * 0.25;
-      out.data[i + 3] = aa * 0.3;
+    if (delta <= THRESHOLD) continue;
+    changed += 1;
+    const column = (i / 4) % width;
+    const row = (i / 4 - column) / width;
+    for (let y = Math.max(0, row - 1); y <= Math.min(height - 1, row + 1); y++) {
+      for (let x = Math.max(0, column - 1); x <= Math.min(width - 1, column + 1); x++) marks.data.set(MARK, (y * width + x) * 4);
     }
   }
-  ctx.putImageData(out, 0, 0);
+  return { changed, pixels: width * height, ratioChanged: Math.abs(a.ratio - b.ratio) / a.ratio > 0.01, marks };
+}
 
-  const changed = changedPixels / (width * height);
-  const ratioChanged = Math.abs(a.ratio - b.ratio) / a.ratio > 0.01;
-  const verdict = ratioChanged || changed >= 0.005 ? "different" : changed >= 0.0005 ? "minor" : "same";
-  return { changed, maxDelta: Math.round(maxDelta), ratioChanged, verdict, image: canvas.toDataURL("image/png"), width, height };
+/** "same": nobody can see a difference. "traces": a few pixels along the edges. "different": worth a look. */
+export function verdictOf({ changed, pixels, ratioChanged }: Diff): "same" | "traces" | "different" {
+  if (ratioChanged || changed / pixels >= 0.002) return "different";
+  return changed ? "traces" : "same";
 }
 
 // ---------------------------------------------------------------------------------------------

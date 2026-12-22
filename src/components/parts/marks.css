@@ -1,0 +1,51 @@
+.marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+}
+.marks path {
+  vector-effect: non-scaling-stroke;
+}
+.marks-line {
+  stroke: var(--hot);
+  stroke-width: 1px;
+}
+.marks-tip {
+  stroke: var(--hot);
+  stroke-width: 5px;
+  stroke-linecap: round;
+}
+.marks-tip.under {
+  stroke: var(--sheet);
+  stroke-width: 7.5px;
+}
+.marks-point {
+  stroke: var(--hot);
+  stroke-width: 6px;
+  stroke-linecap: square;
+}
+.marks-point.under {
+  stroke: var(--sheet);
+  stroke-width: 9px;
+}
+@media (max-width: 760px) {
+  .marks-line {
+    stroke-width: 0.75px;
+  }
+  .marks-tip {
+    stroke-width: 3px;
+  }
+  .marks-tip.under {
+    stroke-width: 4.5px;
+  }
+  .marks-point {
+    stroke-width: 4px;
+  }
+  .marks-point.under {
+    stroke-width: 6px;
+  }
+}

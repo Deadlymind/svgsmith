@@ -1,3 +1,4 @@
+import { normalizeColor } from "./color";
 import { num, parseLength, parseSvg, readDimensions, serializeSvg, SVG_NS, type ViewBox } from "./parse";
 
 /** Parses, lets `change` rewrite the document, and returns the new markup. */
@@ -17,34 +18,6 @@ function elements(doc: XMLDocument): Element[] {
 
 const COLOR_PROPS = ["fill", "stroke", "stop-color", "flood-color", "lighting-color", "color"];
 const COLOR_PROP_PATTERN = COLOR_PROPS.join("|");
-const NOT_A_COLOR = /^(?:none|currentcolor|inherit|initial|unset|revert|transparent|context-fill|context-stroke)$|url\(|var\(/i;
-
-let probe: CanvasRenderingContext2D | null | undefined;
-
-/**
- * Reduces any CSS colour (name, hex, rgb(), hsl()…) to #rrggbb, or #rrggbbaa when it is
- * translucent, using the browser's own colour parser. Returns null for non-colours.
- */
-export function normalizeColor(value: string): string | null {
-  const raw = value.trim();
-  if (raw === "" || NOT_A_COLOR.test(raw)) return null;
-  if (probe === undefined) probe = document.createElement("canvas").getContext("2d");
-  if (!probe) return null;
-  // An invalid value leaves fillStyle untouched, so two different starting points expose it.
-  probe.fillStyle = "#000000";
-  probe.fillStyle = raw;
-  const first = probe.fillStyle;
-  probe.fillStyle = "#ffffff";
-  probe.fillStyle = raw;
-  if (probe.fillStyle !== first) return null;
-  if (first.startsWith("#")) return first.toLowerCase();
-  const parts = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+))?\s*\)$/.exec(first);
-  if (!parts) return null;
-  const hex = (n: number) => Math.round(n).toString(16).padStart(2, "0");
-  const alpha = parts[4] === undefined ? 1 : Number(parts[4]);
-  return `#${hex(Number(parts[1]))}${hex(Number(parts[2]))}${hex(Number(parts[3]))}${alpha >= 1 ? "" : hex(alpha * 255)}`;
-}
-
 /** Called for every colour in the file. Return a string to replace it, or null to leave it. */
 type ColorVisitor = (color: string, property: string) => string | null;
 

@@ -1,0 +1,96 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { boundsOf, type Drawing, pointsOf, readDrawing, removeShape, toShape, writeShape } from "./drawing";
+import { moveNode, removeNode } from "./path";
+
+const read = (body: string, root = 'viewBox="0 0 24 24"'): Drawing => {
+  const drawing = readDrawing(`<svg xmlns="http://www.w3.org/2000/svg" ${root}>${body}</svg>`);
+  if (!drawing) throw new Error("Not read");
+  return drawing;
+};
+const corner = (drawing: Drawing, shape = 0, node = 0) => {
+  const { x, y } = pointsOf(drawing.shapes[shape])[0].nodes[node];
+  return [Number(x.toFixed(4)), Number(y.toFixed(4))];
+};
+
+describe("readDrawing", () => {
+  it("finds what is drawn and leaves out what is only defined", () => {
+    const drawing = read('<defs><path id="a" d="M0 0h1"/></defs><clipPath id="c"><rect width="1" height="1"/></clipPath><g display="none"><path d="M0 0h1"/></g><path d="M0 0h1"/><text>Hi</text><circle r="2"/><rect width="0" height="4"/><rect width="50%" height="4"/>');
+    expect(drawing.shapes.map((shape) => shape.kind)).toEqual(["path", "circle"]);
+    expect(drawing.skipped).toBe(2);
+  });
+
+  it("follows transformations through groups and nested drawings", () => {
+    expect(corner(read('<g transform="translate(5 5)"><g transform="scale(2)"><path d="M1 1h1"/></g></g>'))).toEqual([7, 7]);
+    expect(corner(read('<svg x="2" y="2" width="10" height="20" viewBox="0 0 5 5"><path d="M0 0h1"/></svg>'))).toEqual([2, 7]);
+    const strange = read('<g style="transform: rotate(3deg)"><path d="M0 0h1"/></g>');
+    expect([strange.shapes.length, strange.skipped]).toEqual([0, 1]);
+  });
+
+  it("knows inherited paint and how thick a stroke ends up", () => {
+    const { shapes } = read('<g fill="none" stroke="red" stroke-width="2" transform="scale(3)"><path d="M0 0h1"/><path stroke="none" fill="#000" d="M0 0h1"/></g>');
+    expect(shapes[0]).toMatchObject({ fill: "none", stroke: "red", strokeWidth: 6 });
+    expect(shapes[1]).toMatchObject({ fill: "#000", stroke: null, strokeWidth: 0 });
+  });
+
+  it("uses the size when there is no viewBox", () => {
+    expect(read("", 'width="40" height="20mm"').box).toMatchObject({ x: 0, y: 0, width: 40 });
+    expect(readDrawing("<html/>")).toBeNull();
+  });
+});
+
+describe("writeShape", () => {
+  it("writes a moved point into the file and touches nothing else", () => {
+    const body = '<!-- mine --><g transform="translate(10 0) scale(2)"><path class="a"   d="M1,1 h4 v4z" /></g><path d="M0 0h3"/>';
+    const drawing = read(body);
+    const target = toShape(drawing.shapes[0], 20, 4);
+    if (!target) throw new Error("Flat");
+    const next = writeShape(drawing, drawing.shapes[0], moveNode(drawing.shapes[0].segments, { outline: 0, node: 1 }, target.x, target.y), 2);
+    expect(next).toContain('<!-- mine --><g transform="translate(10 0) scale(2)"><path class="a"   d="M1,1l4 1v3z" /></g><path d="M0 0h3"/>');
+  });
+
+  it("keeps lines and polygons what they are", () => {
+    const drawing = read('<line x1="1" y1="1" x2="5" y2="5"/><polygon points="0 0 4,0 4,4"/>');
+    const [line, polygon] = drawing.shapes;
+    expect(writeShape(drawing, line, moveNode(line.segments, { outline: 0, node: 1 }, 6.25, 5), 2)).toContain('<line x1="1" y1="1" x2="6.25" y2="5"/>');
+    expect(writeShape(drawing, polygon, moveNode(polygon.segments, { outline: 0, node: 2 }, 4, 5), 0)).toContain('<polygon points="0,0 4,0 4,5"/>');
+    expect(writeShape(drawing, polygon, removeNode(polygon.segments, { outline: 0, node: 2 }) ?? [], 0)).toContain('<polygon points="0,0 4,0"/>');
+  });
+
+  it("turns a circle into a path when its points move", () => {
+    const drawing = read('<circle fill="red" cx="5" cy="5" r="4"><title>Ring</title></circle>');
+    const [circle] = drawing.shapes;
+    expect(pointsOf(circle)[0].nodes).toHaveLength(4);
+    const next = writeShape(drawing, circle, moveNode(circle.segments, { outline: 0, node: 0 }, 5, 0), 2);
+    expect(next).toMatch(/<path d="M5 0C[^"]*Z" fill="red"><title>Ring<\/title><\/path>/);
+    expect(read(next.slice(next.indexOf("<path"), next.lastIndexOf("</svg>"))).shapes[0].kind).toBe("path");
+  });
+
+  it("removes a whole element with its line", () => {
+    const drawing = read('\n  <path d="M0 0h1"/>\n  <path d="M0 0h2"/>\n');
+    expect(removeShape(drawing, drawing.shapes[0])).toContain('viewBox="0 0 24 24">\n  <path d="M0 0h2"/>\n</svg>');
+  });
+});
+
+describe("boundsOf", () => {
+  it("measures curves, strokes and transformations", () => {
+    expect(boundsOf(read('<path d="M0 10C0 0 10 0 10 10"/>'))).toMatchObject({ x: 0, y: 2.5, width: 10, height: 7.5 });
+    expect(boundsOf(read('<g transform="scale(2)"><path fill="none" stroke="red" stroke-width="2" d="M2 2h4"/></g>'))).toEqual({ x: 2, y: 2, width: 12, height: 4 });
+    const circle = boundsOf(read('<circle cx="12" cy="12" r="10"/>'));
+    expect(circle?.x).toBeCloseTo(2, 2);
+    expect(circle?.width).toBeCloseTo(20, 2);
+  });
+
+  it("leaves to the browser what only a browser can measure", () => {
+    expect(boundsOf(read('<path d="M0 0h1v1z"/><text>Hi</text>'))).toBeNull();
+    expect(boundsOf(read('<path filter="url(#a)" d="M0 0h1v1z"/>'))).toBeNull();
+    expect(boundsOf(read('<path fill="none" d="M0 0h1v1z"/>'))).toBeNull();
+  });
+
+  it("agrees with the size of the rhinoceros", () => {
+    const drawing = readDrawing(readFileSync("public/samples/rhinoceros.svg", "utf8"));
+    const box = drawing && boundsOf(drawing);
+    expect(drawing?.shapes).toHaveLength(31);
+    expect(box && box.x > 0 && box.y > 0 && box.x + box.width < 48 && box.y + box.height < 29).toBe(true);
+  });
+});

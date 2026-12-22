@@ -1,3 +1,4 @@
+import { attribute, localName, readMarkup } from "./markup";
 import { parseSvg, serializeSvg } from "./parse";
 
 export type SanitizeReport = {
@@ -83,7 +84,6 @@ function isLocalUrl(value: string): boolean {
   return compact(value).startsWith("#");
 }
 
-/** Rewrites CSS so that only same-document url(#id) values and embedded bitmap data survive. */
 /** `@\69mport` and `u\72l(` are `@import` and `url(` to a browser: undo escaped letters before filtering. */
 function decodeCssEscapes(css: string): string {
   return css.replace(/\\(?:([0-9a-f]{1,6})[ \t\n\r\f]?|([\s\S]))/gi, (whole, hex?: string, char?: string) => {
@@ -92,15 +92,22 @@ function decodeCssEscapes(css: string): string {
   });
 }
 
+/** Rewrites CSS so that only same-document url(#id) values and embedded bitmaps and fonts survive. */
+const IMPORT = /@import\b[^;]*;?/gi;
+const URL_VALUE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi;
+
+function isAllowedUrl(target: string): boolean {
+  return isLocalUrl(target) || SAFE_IMAGE_DATA.test(compact(target)) || SAFE_FONT_DATA.test(compact(target));
+}
+
 function cleanCss(input: string, report: SanitizeReport): string {
   const css = decodeCssEscapes(input);
-  let out = css.replace(/@import\b[^;]*;?/gi, () => {
+  let out = css.replace(IMPORT, () => {
     report.external += 1;
     return "";
   });
-  out = out.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi, (whole, a?: string, b?: string, c?: string) => {
-    const target = (a ?? b ?? c ?? "").trim();
-    if (isLocalUrl(target) || SAFE_IMAGE_DATA.test(compact(target)) || SAFE_FONT_DATA.test(compact(target))) return whole;
+  out = out.replace(URL_VALUE, (whole, a?: string, b?: string, c?: string) => {
+    if (isAllowedUrl((a ?? b ?? c ?? "").trim())) return whole;
     report.external += 1;
     return "none";
   });
@@ -113,44 +120,71 @@ function cleanCss(input: string, report: SanitizeReport): string {
   return out;
 }
 
+type Kind = keyof SanitizeReport;
+
+/** What an attribute would do. Null when it may stay. Names come without their prefix and in lower case. */
+function judge(tag: string, name: string, value: string): Kind | null {
+  if (name.startsWith("on")) return "handlers";
+  if (REMOTE_ATTRIBUTES.has(name)) return "external";
+  if (name === "href" || name === "src") {
+    const url = compact(value);
+    if (url === "" || url.startsWith("#")) return null;
+    if ((tag === "image" || tag === "feimage") && SAFE_IMAGE_DATA.test(url)) return null;
+    if (tag === "a" && SAFE_LINK.test(url)) return null;
+    return /^(?:javascript|vbscript):/i.test(url) ? "scripts" : "external";
+  }
+  if (name !== "style" && /url\(/i.test(decodeCssEscapes(value))) {
+    const found = { scripts: 0, handlers: 0, external: 0 };
+    cleanCss(value, found);
+    if (found.external) return "external";
+  }
+  return null;
+}
+
+/** An animation can write a script URL into href, or set an event handler, after loading. */
+const animatesLinks = (tag: string, target: string | null): boolean => ANIMATION_ELEMENTS.has(tag) && /^(?:href|xlink:href|on.*)$/i.test((target ?? "").trim());
+
+/** Where in the text the sanitiser would strike something out, for showing it. Uses the same rules. */
+export function unsafeParts(source: string): { from: number; to: number; kind: Kind }[] {
+  const markup = readMarkup(source);
+  if (!markup) return [];
+  const found: { from: number; to: number; kind: Kind }[] = [];
+  let past = 0;
+  for (const tag of markup.tags) {
+    if (tag.start < past) continue;
+    const name = localName(tag).toLowerCase();
+    if (BLOCKED_ELEMENTS.has(name) || animatesLinks(name, attribute(tag, "attributeName"))) {
+      found.push({ from: tag.start, to: tag.end, kind: "scripts" });
+      past = tag.end;
+      continue;
+    }
+    for (const one of tag.attributes) {
+      const kind = judge(name, one.name.slice(one.name.indexOf(":") + 1).toLowerCase(), one.value);
+      if (kind && !one.name.startsWith("xmlns")) found.push({ from: one.start, to: one.end, kind });
+    }
+    if (name === "style") {
+      const css = source.slice(tag.open, tag.end);
+      for (const match of css.matchAll(IMPORT)) found.push({ from: tag.open + match.index, to: tag.open + match.index + match[0].length, kind: "external" });
+      for (const match of css.replace(IMPORT, (rule) => " ".repeat(rule.length)).matchAll(URL_VALUE)) {
+        if (!isAllowedUrl((match[1] ?? match[2] ?? match[3] ?? "").trim())) found.push({ from: tag.open + match.index, to: tag.open + match.index + match[0].length, kind: "external" });
+      }
+    }
+  }
+  return found;
+}
+
 function sanitizeElement(el: Element, report: SanitizeReport) {
   const tag = el.localName.toLowerCase();
   for (const attr of Array.from(el.attributes)) {
     const name = attr.localName.toLowerCase();
-    const value = attr.value;
-    if (name.startsWith("on")) {
+    if (attr.name === "xmlns" || attr.prefix === "xmlns") continue;
+    const kind = judge(tag, name, attr.value);
+    if (kind) {
       el.removeAttributeNode(attr);
-      report.handlers += 1;
-      continue;
-    }
-    if (REMOTE_ATTRIBUTES.has(name)) {
-      el.removeAttributeNode(attr);
-      report.external += 1;
-      continue;
-    }
-    if (name === "href" || name === "src") {
-      const url = compact(value);
-      const keep =
-        url === "" ||
-        url.startsWith("#") ||
-        ((tag === "image" || tag === "feimage") && SAFE_IMAGE_DATA.test(url)) ||
-        (tag === "a" && SAFE_LINK.test(url));
-      if (!keep) {
-        el.removeAttributeNode(attr);
-        if (/^(?:javascript|vbscript):/i.test(url)) report.scripts += 1;
-        else report.external += 1;
-      }
-      continue;
-    }
-    if (name === "style") {
-      const cleaned = cleanCss(value, report);
-      if (cleaned !== value) attr.value = cleaned;
-      continue;
-    }
-    if (/url\(/i.test(decodeCssEscapes(value))) {
-      const before = report.external;
-      cleanCss(value, report);
-      if (report.external !== before) el.removeAttributeNode(attr);
+      report[kind] += 1;
+    } else if (name === "style") {
+      const cleaned = cleanCss(attr.value, report);
+      if (cleaned !== attr.value) attr.value = cleaned;
     }
   }
 }
@@ -188,14 +222,10 @@ export function sanitizeSvg(svg: string): { svg: string; report: SanitizeReport 
       report.scripts += 1;
       continue;
     }
-    if (ANIMATION_ELEMENTS.has(tag)) {
-      // An animation can write a script URL into href, or set an event handler, after loading.
-      const target = (el.getAttribute("attributeName") ?? "").trim().toLowerCase();
-      if (target === "href" || target === "xlink:href" || target.startsWith("on")) {
-        doomed.push(el);
-        report.scripts += 1;
-        continue;
-      }
+    if (animatesLinks(tag, el.getAttribute("attributeName"))) {
+      doomed.push(el);
+      report.scripts += 1;
+      continue;
     }
     sanitizeElement(el, report);
     if (tag === "style" && el.textContent) {
