@@ -88,6 +88,19 @@ test.describe("the rhinoceros on the home page", () => {
     expect(await weight(page)).toBe(bytes(await code(page)));
     await page.getByRole("button", { name: "Undo" }).click();
     await expect.poll(() => code(page)).toBe(before);
+    // The tool goes on with the drawing as it stands here, and with the same number of decimals.
+    await page.getByLabel("Decimals", { exact: true }).first().fill("1");
+    await expect.poll(() => code(page)).not.toBe(before);
+    const rounded = await code(page);
+    await page.getByRole("application", { name: "The drawing with its points" }).focus();
+    await page.keyboard.press("PageDown");
+    await page.keyboard.press("Shift+ArrowUp");
+    await expect.poll(() => code(page), { timeout: 20_000 }).not.toBe(rounded);
+    const mine = await code(page);
+    await page.getByRole("button", { name: "Edit the rhinoceros" }).click();
+    await expect(page).toHaveURL(/\/optimize\/$/);
+    await expect.poll(() => tool.code(page), { timeout: 20_000 }).toBe(mine);
+    await expect(page.getByRole("slider", { name: "Decimals" })).toHaveValue("1");
     expect(problems).toEqual([]);
   });
 
@@ -235,39 +248,48 @@ test.describe("the workspace", () => {
     await expect.poll(() => tool.code(page)).toBe(after);
   });
 
-  test("a reload shows what was there last, also after Undo and Redo", async ({ page }) => {
+  /** The drawer with the files says when the last change has arrived in the storage. */
+  const kept = (page: Page) => expect(page.locator(".drawer")).toContainText("Your files are kept in this browser until you remove them.");
+
+  test("a reload does not bring back what was undone", async ({ page }) => {
     await tool.open(page);
-    const [first, name] = [await tool.code(page), page.getByRole("textbox", { name: "Name of the file" })];
-    const kept = () => page.waitForTimeout(1200);
-    // A point moved, kept, and put back.
+    const first = await tool.code(page);
+    await tool.drawer(page, "Files");
     const top = (await tool.points(page)).sort((a, b) => a.y - b.y)[0];
     await page.mouse.click(top.x, top.y);
     await expect(page.getByRole("group", { name: "Point" })).toBeVisible();
     await page.keyboard.press("Shift+ArrowUp");
     await expect.poll(() => tool.code(page)).not.toBe(first);
-    await kept();
+    await kept(page);
     await page.keyboard.press("Control+z");
     await expect.poll(() => tool.code(page)).toBe(first);
-    await kept();
+    await page.waitForTimeout(1200);
     await page.reload();
     await settle(page, 700);
     expect(await tool.code(page)).toBe(first);
-    // A name is work as well.
+  });
+
+  test("a new name is kept, also when the page closes right after the last letter", async ({ page }) => {
+    await tool.open(page);
+    const name = page.getByRole("textbox", { name: "Name of the file" });
     await name.fill("pachyderm.svg");
-    await kept();
     await page.reload();
+    await settle(page, 700);
     await expect(name).toHaveValue("pachyderm.svg");
-    // What is removed by Redo is gone from the browser, too.
-    await tool.give(page, { "kept.svg": square("#0000ff") });
+  });
+
+  test("files removed by Redo are gone from the browser, too", async ({ page }) => {
+    await tool.open(page);
+    await tool.give(page, { "one.svg": square("#0000ff"), "two.svg": square("#00aa00") });
     await tool.drawer(page, "Files");
     await page.getByRole("button", { name: "Remove all" }).click();
     await expect(page.locator(".strip-name")).toHaveText("Nothing open");
     await page.keyboard.press("Control+z");
     await expect(page.locator(".files .file-picture")).toHaveCount(3);
-    await kept();
+    await kept(page);
     await page.keyboard.press("Control+Shift+z");
     await expect(page.locator(".strip-name")).toHaveText("Nothing open");
-    await kept();
+    await page.waitForTimeout(1200);
     await page.goto("/privacy/");
     await expect(page.locator(".kept")).toContainText("No files at the moment");
   });
@@ -276,6 +298,8 @@ test.describe("the workspace", () => {
     await tool.open(page);
     await tool.give(page, { "kept.svg": square("#0000ff") });
     await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("kept.svg");
+    const aggressive = page.getByRole("radio", { name: "Aggressive" });
+    await expect(aggressive).not.toBeChecked();
     await page.waitForTimeout(1200);
     let wake = () => {};
     const awake = new Promise<void>((done) => {
@@ -286,7 +310,6 @@ test.describe("the workspace", () => {
       await route.continue();
     });
     await page.goto("/optimize/", { waitUntil: "commit" });
-    const aggressive = page.getByRole("radio", { name: "Aggressive" });
     await aggressive.check();
     await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("rhinoceros.svg");
     wake();
@@ -448,6 +471,8 @@ test.describe("the workspace", () => {
     const sprite = (await contentOf(await tool.save(page, "Save the sprite"))).toString();
     expect(sprite.match(/<symbol /g)).toHaveLength(12);
     await page.getByRole("radio", { name: "In your page" }).check();
+    // The line for a page is shown whole, and not cut off at the frame.
+    expect.soft(await page.getByRole("region", { name: "Code for one icon" }).evaluate((box) => box.scrollWidth - box.clientWidth), "the line for a page").toBeLessThanOrEqual(0);
     await expect(page.locator(".sprite pre")).toContainText("sprite.svg#");
     await settle(page, 300);
     await shoot(page, "tool-set-use");

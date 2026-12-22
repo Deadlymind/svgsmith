@@ -301,7 +301,7 @@ function ComponentExport({ files, waiting }: Drawing) {
       ) : null}
       <div className="switches">
         {tick("typescript", "TypeScript", "Off writes plain JavaScript.")}
-        {tick("spreadProps", "Pass props to <svg>", "Lets callers set a class, a width, aria-label and anything else.")}
+        {tick("spreadProps", "Pass props to <svg>", "Lets callers set a class, a width or any other attribute.")}
         {tick("currentColor", "Use currentColor", "Fills and strokes follow the text colour of the parent.")}
         {tick("emSize", "Size with the font (1em)", "Replaces the fixed width and height, so the icon scales with the text around it.")}
       </div>
@@ -375,9 +375,9 @@ function UriExport({ files: [{ result }], waiting }: Drawing) {
         </div>
         <p className="note">URL-encoded is shorter, and stays readable in your style sheet.</p>
       </fieldset>
-      <CodeBlock waiting={waiting} title="CSS background" code={cssBackground(output, encoding)} look="plain" wrap small label={t("CSS background")} copied={t("CSS copied")} />
-      <CodeBlock waiting={waiting} title="<img> tag" code={imgTag(output, encoding, dimensions.width, dimensions.height)} look="plain" wrap small label={t("<img> tag")} copied={t("<img> tag copied")} />
-      <CodeBlock waiting={waiting} title="Data URI on its own" code={dataUri(output, encoding)} look="plain" wrap small label={t("Data URI on its own")} copied={t("Data URI copied")} />
+      <CodeBlock waiting={waiting} title="CSS background" code={cssBackground(output, encoding)} look="plain" wrap="anywhere" small label={t("CSS background")} copied={t("CSS copied")} />
+      <CodeBlock waiting={waiting} title="<img> tag" code={imgTag(output, encoding, dimensions.width, dimensions.height)} look="plain" wrap="anywhere" small label={t("<img> tag")} copied={t("<img> tag copied")} />
+      <CodeBlock waiting={waiting} title="Data URI on its own" code={dataUri(output, encoding)} look="plain" wrap="anywhere" small label={t("Data URI on its own")} copied={t("Data URI copied")} />
     </>
   );
 }

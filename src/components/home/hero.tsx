@@ -136,7 +136,7 @@ export function Hero({ sample, start }: { sample: Rhinoceros; start: number }) {
           <button type="button" className="button main" onClick={pick}>
             Choose SVG files
           </button>
-          <button type="button" className="button" onClick={() => open({ files: [{ name: "rhinoceros.svg", text: work.value, sample: untouched }], settings: { precision } })}>
+          <button type="button" className="button" onClick={() => open({ files: [{ name: "rhinoceros.svg", text: work.value }], settings: { precision: DEFAULT_SETTINGS.precision } })}>
             Edit the rhinoceros
           </button>
         </div>

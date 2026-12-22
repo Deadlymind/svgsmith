@@ -7,12 +7,7 @@ import type { Settings } from "./plugins";
 export const MAX_BYTES = 12_000_000;
 export const ACCEPT = ".svg,.svgz,image/svg+xml";
 
-export type Incoming = {
-  name: string;
-  text: string;
-  /** One of the drawings that come with the app. */
-  sample?: boolean;
-};
+export type Incoming = { name: string; text: string };
 export type Read = { files: Incoming[]; tooLarge: string[]; notSvg: string[]; failed: string[] };
 
 /** The length after unpacking stands in the last four bytes of a .svgz file. */

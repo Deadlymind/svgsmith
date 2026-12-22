@@ -155,7 +155,7 @@ export function StepsPanel({ desk, steps, left, of, weight, sources, waiting }: 
         </div>
         <p className="note">{preset ? t(PRESETS.find(({ id }) => id === preset)?.hint ?? "") : t("Custom: you have changed individual options.")}</p>
       </fieldset>
-      <button type="button" className="button small wide" title={t("The coarsest rounding at which no pixel changes")} disabled={search !== null || !sources.length || waiting} aria-busy={search !== null} onClick={() => void lightest()}>
+      <button type="button" className="button small wide" title={t("The coarsest rounding at which no pixel changes visibly")} disabled={search !== null || !sources.length || waiting} aria-busy={search !== null} onClick={() => void lightest()}>
         <Feather size={17} aria-hidden="true" />
         {search === null ? t("Find the fewest decimals") : plural(search, "Trying {count} decimal…", "Trying {count} decimals…")}
       </button>

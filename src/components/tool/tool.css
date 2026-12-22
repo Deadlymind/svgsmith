@@ -613,7 +613,10 @@ input[type="range"] {
   line-height: 19px;
 }
 .block pre[data-wrap] {
-  white-space: pre-wrap;
+  white-space: pre;
+  overflow-wrap: anywhere;
+}
+.block pre[data-wrap="anywhere"] {
   word-break: break-all;
 }
 .block pre[data-small] {

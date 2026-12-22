@@ -60,7 +60,7 @@ export function IconSet({ set }: { set: SmithySet }) {
           <button
             type="button"
             className="button small"
-            onClick={() => open({ files: (matched ? set.after : set.before).map(({ name, svg }) => ({ name, text: svg, sample: true })) })}
+            onClick={() => open({ files: (matched ? set.after : set.before).map(({ name, svg }) => ({ name, text: svg })) })}
           >
             Open the set in the optimiser
           </button>

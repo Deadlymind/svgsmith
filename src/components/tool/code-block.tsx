@@ -10,8 +10,8 @@ type Props = {
   title?: string;
   code: string;
   look?: "xml" | "code" | "plain";
-  /** Long lines are broken instead of running out of the box. */
-  wrap?: boolean;
+  /** Long lines go on in the next one, broken between words or, for data without any, wherever the box ends. */
+  wrap?: "words" | "anywhere";
   /** What it is called for screen readers. */
   label: string;
   /** The message once it is copied. */
@@ -23,13 +23,13 @@ type Props = {
 };
 
 /** A piece of finished code, to be copied or saved. */
-export function CodeBlock({ title, code, look = "xml", wrap = false, label, copied, file, small = false, waiting = false }: Props) {
+export function CodeBlock({ title, code, look = "xml", wrap, label, copied, file, small = false, waiting = false }: Props) {
   const long = code.length > HIGHLIGHT_LIMIT / 4;
   const html = useMemo(() => (long || look === "plain" ? null : look === "xml" ? highlightXml(code) : highlightCode(code)), [code, look, long]);
   return (
     <div className="block">
       {title ? <h3>{title}</h3> : null}
-      <pre dir="ltr" translate="no" data-user-content="" tabIndex={0} role="region" aria-label={label} data-wrap={wrap || undefined} data-small={small || undefined}>
+      <pre dir="ltr" translate="no" data-user-content="" tabIndex={0} role="region" aria-label={label} data-wrap={wrap} data-small={small || undefined}>
         {html === null ? <code>{long ? `${code.slice(0, HIGHLIGHT_LIMIT / 4)}…` : code}</code> : <code dangerouslySetInnerHTML={{ __html: html }} />}
       </pre>
       <div className="row">

@@ -114,7 +114,7 @@ function SpritePane({ ready, broken, waiting, look, onLook }: Pick<Props, "ready
         ) : (
           <>
             <p className="note">{home === "file" ? t("Put {file} next to your page and write this wherever an icon belongs.", { file: spriteFile }) : t("Paste the sprite once right after <body>, then write this wherever an icon belongs.")}</p>
-            <CodeBlock code={usage(symbol, home, spriteFile)} label={t("Code for one icon")} copied={t("Markup copied")} />
+            <CodeBlock code={usage(symbol, home, spriteFile)} wrap="words" label={t("Code for one icon")} copied={t("Markup copied")} />
             <ul className="symbols">
               {sprite.symbols.map((one) => (
                 <li key={one.id}>

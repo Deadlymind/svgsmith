@@ -10,7 +10,7 @@ It is one of the free tools in [Loadout](https://deadlymind.com/en/loadout). It 
 
 ## What it does
 
-- **Optimises** with [SVGO](https://github.com/svg/svgo): 46 steps, each with a plain explanation, three presets, and zero to eight decimals. You see how many bytes every single step took off, and one click switches it off. "Find the fewest decimals" looks for the coarsest rounding at which no pixel changes. Animated files keep moving: the steps that would stop them are left out.
+- **Optimises** with [SVGO](https://github.com/svg/svgo): 46 steps, each with a plain explanation, three presets, and zero to eight decimals. You see how many bytes every single step took off, and one click switches it off. "Find the fewest decimals" looks for the coarsest rounding at which no pixel changes visibly. Animated files keep moving: the steps that would stop them are left out.
 - **Compares** the result with the original after every change: in the drawing itself, with a slider, side by side, or as a difference view. The ruler for the decimals marks every stop that changes pixels.
 - **Edits points.** Choose a shape, drag its points and handles, type an exact position, add a point or delete it. Everything also works with the keyboard and with a finger.
 - **Edits the rest**: replace a colour everywhere, switch to `currentColor`, crop, add padding, flip, rotate, change the width of the lines, or write a title and description for screen readers. The code can be edited as well. Every change can be undone.
