@@ -118,7 +118,7 @@ export const PRESETS: { id: PresetId; label: string; hint: string; settings: Set
   {
     id: "aggressive",
     label: "Aggressive",
-    hint: "Everything that shrinks the file, at lower precision. Check the comparison before you use the result.",
+    hint: "Lower precision can shrink files further. Compare the images before exporting.",
     settings: {
       sanitize: true,
       precision: 2,

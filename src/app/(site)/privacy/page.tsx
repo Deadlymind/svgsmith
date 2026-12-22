@@ -40,7 +40,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Cookies and local storage",
     body: [
-      "SVGSmith does not use tracking or advertising cookies. Two things are saved in your browser's local storage so they persist between visits: your light or dark theme preference, and your optimisation settings (which plugins are on, precision, and output formatting). Neither contains any part of your files, and you can clear them at any time from your browser settings or with “Reset all settings”.",
+      "SVGSmith does not use tracking or advertising cookies. Your browser remembers your language, theme and optimisation settings in local storage between visits. These preferences contain no file data. You can clear them in your browser settings.",
     ],
   },
   {
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <p className="text-sm font-medium text-brand">Privacy</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 22, 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />
         <p className="text-[15px]">

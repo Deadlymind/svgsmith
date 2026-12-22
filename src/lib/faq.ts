@@ -21,7 +21,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Is it safe to open an SVG I do not trust?",
-    a: "Yes. An SVG can contain scripts, event handlers and links to outside files. SVGSmith only ever displays a file through an image element, where browsers refuse to run scripts or load anything external, and it reads the markup with an inert parser. The \"Strip scripts and external references\" option, on by default, also removes that content from the file you download, so it is safe to use elsewhere.",
+    a: "Yes. An SVG can contain scripts, event handlers and links to outside files. SVGSmith only ever displays a file through an image element, where browsers refuse to run scripts or load anything external, and it reads the markup with an inert parser. The \"Strip scripts and external references\" option, on by default, also removes that content from the file you download.",
   },
   {
     q: "What exactly does \"Strip scripts and external references\" remove?",
@@ -53,6 +53,6 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Are my settings remembered?",
-    a: "Yes. Your optimisation options are saved in your browser's local storage and restored on your next visit. They never leave your device, and \"Reset all settings\" clears them. Your files are never saved: closing the tab discards them.",
+    a: "Yes. Your browser saves your optimisation settings locally and restores them on your next visit. Choose “Reset all settings” to restore the defaults. Closing the tab discards your files.",
   },
 ];

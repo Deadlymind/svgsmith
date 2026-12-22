@@ -25,7 +25,7 @@ import { siteConfig } from "@/lib/site";
 import { MarkupExample } from "@/components/landing/markup-example";
 
 const features = [
-  { icon: WandSparkles, title: "SVGO, with every switch", text: "Forty-odd plugins, grouped into safe clean-up and aggressive rewrites, each with a plain explanation of what it does." },
+  { icon: WandSparkles, title: "SVGO, with every switch", text: "Choose from over 40 plugins. Each one explains what it changes in your SVG." },
   { icon: Gauge, title: "Raw and gzipped sizes", text: "See the original size, the new size and the saving, both as stored and as your server will actually send it." },
   { icon: SplitSquareHorizontal, title: "Before and after", text: "Wipe between the two with a slider or put them side by side, on light, dark or checkerboard, with zoom and pan." },
   { icon: Diff, title: "Pixel-difference check", text: "Both versions are rendered and compared. If the picture changed you are warned, and the changed pixels are marked." },
@@ -44,7 +44,7 @@ const stripped = ["<script> elements", "onload, onclick and other handlers", "ja
 const steps = [
   { title: "Add SVGs", text: "Drop files, pick them, or paste markup straight from your editor or a web page." },
   { title: "Tune and check", text: "Pick a preset or flip individual plugins. The size, the preview and the pixel check update as you go." },
-  { title: "Take it away", text: "Download the SVG, or export PNG, a React component, CSS or a data URI. Batches leave as a ZIP." },
+  { title: "Download or copy the result", text: "Download the SVG, or export PNG, a React component, CSS or a data URI. Batches leave as a ZIP." },
 ];
 
 const jsonLd = {
@@ -78,8 +78,7 @@ export default function HomePage() {
               Hammer your SVGs <span className="text-brand">into shape.</span>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-muted-foreground">
-              SVGSmith optimises SVG files with SVGO, shows you exactly what changed, and converts the result to PNG, React, CSS
-              or a data URI. Your files never leave your device, and scripts inside them never run.
+              SVGSmith uses SVGO to optimise your SVGs and shows you exactly what changed. Export a PNG, a React component, CSS or a data URI. Your files stay on your device, and scripts inside them never run.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button asChild size="lg" className={brandButton}>
@@ -126,7 +125,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <div className="mb-10 max-w-2xl">
             <p className="font-mono text-sm text-brand">features</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight">Everything between the export and the commit</h2>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight">Prepare your SVGs for the web</h2>
             <p className="mt-3 text-muted-foreground">Optimise, inspect, fix and convert, without installing a CLI or sending artwork to someone else&apos;s server.</p>
           </div>
           <div className="grid gap-x-8 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
@@ -149,7 +148,7 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center">
           <div>
             <p className="font-mono text-sm text-brand">safety</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight">An SVG is a program. Treat it like one.</h2>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight">SVG files can contain scripts</h2>
             <p className="mt-4 text-muted-foreground">
               An SVG file can carry JavaScript, event handlers and links that phone home. SVGSmith only ever displays a file through
               an image element, where browsers refuse to run scripts or fetch anything, and it reads the markup with an inert parser.
@@ -184,7 +183,7 @@ export default function HomePage() {
       {/* How it works */}
       <section>
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <h2 className="text-3xl font-bold tracking-tight">Three strikes and it is done</h2>
+          <h2 className="text-3xl font-bold tracking-tight">Optimise an SVG in three steps</h2>
           <ol className="mt-10 grid gap-8 md:grid-cols-3">
             {steps.map((s, i) => (
               <li key={s.title} className="flex gap-4">

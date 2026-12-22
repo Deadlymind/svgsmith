@@ -259,10 +259,23 @@ const FAVICON_SIZES: { size: number; file: string; note: string }[] = [
   { size: 512, file: "icon-512.png", note: "Splash screen, web manifest" },
 ];
 
-const FAVICON_SNIPPET = `<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png">
-<link rel="icon" href="/favicon-16x16.png" sizes="16x16" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">`;
+function faviconReadme(picked: typeof FAVICON_SIZES) {
+  const links = picked.map(({ size, file }) => size === 180
+    ? `<link rel="apple-touch-icon" href="/${file}">`
+    : `<link rel="icon" href="/${file}" sizes="${size}x${size}" type="image/png">`);
+  return [
+    t("Favicon set made with SVGSmith"),
+    "",
+    ...picked.map(({ file, size, note }) => `${file.padEnd(22)} ${size} x ${size}   ${t(note)}`),
+    `icon.svg               ${t("vector")}   ${t("Modern browsers")}`,
+    "",
+    t("Put the files in the root of your site and add this to <head>:"),
+    "",
+    ...links,
+    '<link rel="icon" href="/icon.svg" type="image/svg+xml">',
+    "",
+  ].join("\n");
+}
 
 function FaviconExport({ svg, name }: { svg: string; name: string }) {
   const [chosen, setChosen] = useState<number[]>([16, 32, 48, 180, 192, 512]);
@@ -282,10 +295,7 @@ function FaviconExport({ svg, name }: { svg: string; name: string }) {
         entries.push({ name: item.file, data: new Uint8Array(await blob.arrayBuffer()), store: true });
       }
       entries.push({ name: "icon.svg", data: svg });
-      entries.push({
-        name: "README.txt",
-        data: `${t("Favicon set made with SVGSmith")}\n\n${picked.map((f) => `${f.file.padEnd(22)} ${f.size} x ${f.size}   ${t(f.note)}`).join("\n")}\nicon.svg               ${t("vector")}   ${t("Modern browsers")}\n\n${t("Put the files in the root of your site and add this to <head>:")}\n\n${FAVICON_SNIPPET}\n`,
-      });
+      entries.push({ name: "README.txt", data: faviconReadme(picked) });
       downloadBlob(await buildZip(entries), `${baseName(name)}-favicons.zip`);
       toast.success(<Notice text={() => plural(picked.length, "{count} PNG size and icon.svg zipped", "{count} PNG sizes and icon.svg zipped")} />);
     } catch (error) {
