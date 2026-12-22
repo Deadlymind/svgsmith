@@ -114,12 +114,12 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         id: "upload",
         q: "Are my SVG files uploaded to a server?",
-        a: "No. Files are read, optimised and converted by your own browser. Nothing is sent to a server, stored in a database or shared with anyone. Once the page has loaded you can go offline and keep working.",
+        a: "No. Files are read, optimised and converted by your own browser. Nothing is sent to a server or shared with anyone. Once the page has loaded you can go offline and keep working.",
       },
       {
         id: "kept",
         q: "Are my files and settings kept?",
-        a: "Yes, in this browser and nowhere else. When you come back, your files, your edits and your settings are as you left them. “Remove all” in the Files drawer or “Clear saved work” on the privacy page deletes the files from this device.",
+        a: "Yes, in this browser and nowhere else. When you come back, your files, your edits and your settings are as you left them. “Remove all” in the Files drawer or “Clear saved work” on the privacy page takes them out of the browser again. The files on your device are never changed.",
       },
       {
         id: "untrusted",

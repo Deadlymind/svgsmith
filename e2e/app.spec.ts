@@ -235,6 +235,67 @@ test.describe("the workspace", () => {
     await expect.poll(() => tool.code(page)).toBe(after);
   });
 
+  test("a reload shows what was there last, also after Undo and Redo", async ({ page }) => {
+    await tool.open(page);
+    const [first, name] = [await tool.code(page), page.getByRole("textbox", { name: "Name of the file" })];
+    const kept = () => page.waitForTimeout(1200);
+    // A point moved, kept, and put back.
+    const top = (await tool.points(page)).sort((a, b) => a.y - b.y)[0];
+    await page.mouse.click(top.x, top.y);
+    await expect(page.getByRole("group", { name: "Point" })).toBeVisible();
+    await page.keyboard.press("Shift+ArrowUp");
+    await expect.poll(() => tool.code(page)).not.toBe(first);
+    await kept();
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => tool.code(page)).toBe(first);
+    await kept();
+    await page.reload();
+    await settle(page, 700);
+    expect(await tool.code(page)).toBe(first);
+    // A name is work as well.
+    await name.fill("pachyderm.svg");
+    await kept();
+    await page.reload();
+    await expect(name).toHaveValue("pachyderm.svg");
+    // What is removed by Redo is gone from the browser, too.
+    await tool.give(page, { "kept.svg": square("#0000ff") });
+    await tool.drawer(page, "Files");
+    await page.getByRole("button", { name: "Remove all" }).click();
+    await expect(page.locator(".strip-name")).toHaveText("Nothing open");
+    await page.keyboard.press("Control+z");
+    await expect(page.locator(".files .file-picture")).toHaveCount(3);
+    await kept();
+    await page.keyboard.press("Control+Shift+z");
+    await expect(page.locator(".strip-name")).toHaveText("Nothing open");
+    await kept();
+    await page.goto("/privacy/");
+    await expect(page.locator(".kept")).toContainText("No files at the moment");
+  });
+
+  test("a preset ticked before the page is awake counts for the work of the last visit", async ({ page }) => {
+    await tool.open(page);
+    await tool.give(page, { "kept.svg": square("#0000ff") });
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("kept.svg");
+    await page.waitForTimeout(1200);
+    let wake = () => {};
+    const awake = new Promise<void>((done) => {
+      wake = done;
+    });
+    await page.route(/\.js(\?|$)/, async (route) => {
+      await awake;
+      await route.continue();
+    });
+    await page.goto("/optimize/", { waitUntil: "commit" });
+    const aggressive = page.getByRole("radio", { name: "Aggressive" });
+    await aggressive.check();
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("rhinoceros.svg");
+    wake();
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("kept.svg", { timeout: 15_000 });
+    await page.waitForTimeout(500);
+    await expect(aggressive).toBeChecked();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("shows where the markup is broken and takes typing back", async ({ page }) => {
     await tool.open(page);
     await tool.give(page, { "square.svg": square("#ff0000") });
@@ -469,6 +530,7 @@ test.describe("the workspace", () => {
     // A set is made from what can be read. What cannot is named at the sprite and at the export.
     await tool.give(page, { "fine.svg": square("#00aa00"), "cut-off.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M1 1h7` });
     await expect(page.locator(".sprite")).toContainText("1 file is left out because its markup has an error: cut-off.svg", { timeout: 15_000 });
+    await expect(page.locator(".family-check p")).not.toContainText("agree");
     const sprite = (await contentOf(await tool.save(page, "Save the sprite"))).toString();
     expect([...sprite.matchAll(/<symbol id="([^"]+)"/g)].map(([, id]) => id)).toEqual(["good", "fine"]);
     await tool.drawer(page, "Export");
@@ -670,9 +732,6 @@ test.describe("files on their way in", () => {
       await page.getByRole("radio", { name: label }).check();
       sprites[home] = (await contentOf(await tool.save(page, "Save the sprite"))).toString();
     }
-    // Browsers differ in what they draw out of another file. Where that is so, the tool has to say it.
-    await page.getByRole("radio", { name: "As a file" }).check();
-    const warned = await page.locator(".sprite .note.bad").isVisible();
     const found: Record<string, number> = {};
     for (const home of ["file", "page"]) {
       const rows = Object.keys(icons).map((name) => {
@@ -693,9 +752,8 @@ test.describe("files on their way in", () => {
       }
       await page.unroute("**/check/page.html");
     }
-    report("sprite-homes", { ...found, warned });
-    const linked = ["gradient from the file", "cut from the file"];
-    for (const [where, pixels] of Object.entries(found)) if (!linked.includes(where) || !warned) expect.soft(pixels, where).toBeLessThan(12);
+    report("sprite-homes", found);
+    for (const [where, pixels] of Object.entries(found)) expect.soft(pixels, where).toBeLessThan(12);
   });
 
   test("a double click means one", async ({ page }) => {

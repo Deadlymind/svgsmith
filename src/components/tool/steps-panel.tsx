@@ -73,9 +73,9 @@ export function StepsPanel({ desk, steps, left, of, weight, sources, waiting }: 
     if (id === "clean") desk.set({ sanitize: on });
     else if (id === "pretty") desk.set({ pretty: on });
     else if (id === "blanks") desk.set({ pretty: !on });
-    else desk.set({ plugins: { ...settings.plugins, [id]: on } });
+    else turnAll([id], on);
   };
-  const turnAll = (ids: readonly string[], on: boolean) => desk.set({ plugins: { ...settings.plugins, ...Object.fromEntries(ids.map((id) => [id, on])) } });
+  const turnAll = (ids: readonly string[], on: boolean) => desk.set(({ plugins }) => ({ plugins: { ...plugins, ...Object.fromEntries(ids.map((id) => [id, on])) } }));
 
   const worked = next.order;
   const harmful = PLUGINS.filter(({ id }) => settings.plugins[id] && left.includes(id) && !worked.includes(id));

@@ -26,13 +26,28 @@ const FIRST = "first";
 /** The place in the storage of the browser. The privacy page looks there too. */
 export const DRAFT = "work";
 
-const untouched = (work: Work): boolean => work.items.length === 1 && work.items[0].id === FIRST && work.items[0].source === work.items[0].original;
+const untouched = ({ items: [first, ...others] }: Work, name: string): boolean => first?.id === FIRST && !others.length && first.source === first.original && first.name === name;
 
 let made = 0;
 const newId = (): string => {
   made += 1;
   return `${Date.now().toString(36)}-${made}`;
 };
+
+/** Puts files on top of what is there. The drawing the tool opens with, called `sample`, makes room for them. */
+function adding(files: Incoming[], settings: Partial<Settings> | undefined, sample: string): (now: Work) => Work {
+  const fresh = files.map(({ name, text }): Item => ({ id: newId(), name, source: text, original: text }));
+  return (now) => {
+    const kept = untouched(now, sample) ? [] : now.items;
+    // A second click on the same sample, or a file dropped twice, shows the one that is already there.
+    const there = (one: Item) => kept.find((item) => item.name === one.name && item.original === one.original && item.source === one.source);
+    return {
+      items: [...kept, ...fresh.filter((one) => !there(one))],
+      active: fresh.length > 1 ? null : (there(fresh[0]) ?? fresh[0]).id,
+      settings: settings ? { ...now.settings, ...settings } : now.settings,
+    };
+  };
+}
 
 /** A draft may come from an older version of the app, with other steps in its list. */
 function tidy(kept: Work): Work | null {
@@ -59,45 +74,43 @@ export type Desk = {
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
   clear: () => void;
-  set: (settings: Partial<Settings>, label?: string) => void;
+  /** What is new in the settings, or how it follows from what is set. */
+  set: (settings: Partial<Settings> | ((now: Settings) => Partial<Settings>), label?: string) => void;
 };
 
 export function useWork(first: { name: string; source: string }): Desk {
   const history = useHistory<Work>(() => ({ items: [{ id: FIRST, name: first.name, source: first.source, original: first.source }], active: FIRST, settings: DEFAULT_SETTINGS }), 120);
   const { value: work, set: change, amend, reset } = history;
-  const sample = untouched(work);
-  const draft = useDraft<Work>(DRAFT, sample || !work.items.length ? null : work, (kept) => {
+  const { name: opening } = first;
+  const sample = untouched(work, opening);
+  // The untouched drawing is nothing worth keeping, unless somebody changed it and took that back: then it has to come back like this.
+  const [touched, setTouched] = useState(false);
+  if (!sample && !touched) setTouched(true);
+  const empty = !work.items.length;
+  const draft = useDraft<Work>(DRAFT, empty || (sample && !touched) ? null : work, (kept) => {
     const tidied = tidy(kept);
     if (tidied) reset(tidied);
   });
 
-  // Files may arrive before the last draft has been read. They are put on top of it.
-  const [early, setEarly] = useState<{ files: Incoming[]; settings?: Partial<Settings> }[]>([]);
+  // Files may arrive before the last draft has been read, and somebody may already have chosen a preset. All of it is put on top of the draft.
+  const [early, setEarly] = useState<{ next: (now: Work) => Work; label?: string }[]>([]);
+  const { ready, forget } = draft;
+  // Whoever removes the last file, by a button or by Redo, finds nothing of it in the browser any more.
+  useEffect(() => {
+    if (ready && empty) void forget();
+  }, [ready, empty, forget]);
   const put = useCallback(
-    (files: Incoming[], settings?: Partial<Settings>) => {
-      if (!files.length) return;
-      const fresh = files.map(({ name, text }): Item => ({ id: newId(), name, source: text, original: text }));
-      change((now) => {
-        const kept = untouched(now) ? [] : now.items;
-        // A second click on the same sample, or a file dropped twice, shows the one that is already there.
-        const there = (one: Item) => kept.find((item) => item.name === one.name && item.original === one.original && item.source === one.source);
-        const added = fresh.filter((one) => !there(one));
-        return {
-          items: [...kept, ...added],
-          active: fresh.length > 1 ? null : (there(fresh[0]) ?? fresh[0]).id,
-          settings: settings ? { ...now.settings, ...settings } : now.settings,
-        };
-      });
+    (next: (now: Work) => Work, label?: string) => {
+      if (ready) change(next, label);
+      else setEarly((now) => [...now, { next, label }]);
     },
-    [change],
+    [ready, change],
   );
-  const { ready } = draft;
   const add = useCallback(
     (files: Incoming[], settings?: Partial<Settings>) => {
-      if (ready) put(files, settings);
-      else setEarly((now) => [...now, { files, settings }]);
+      if (files.length) put(adding(files, settings, opening));
     },
-    [ready, put],
+    [put, opening],
   );
 
   const settled = useRef(false);
@@ -107,22 +120,21 @@ export function useWork(first: { name: string; source: string }): Desk {
     // Without a draft the settings of the last visit still count.
     amend((now) => {
       const settings = loadSettings();
-      return untouched(now) && JSON.stringify(settings) !== JSON.stringify(now.settings) ? { ...now, settings } : now;
+      return untouched(now, opening) && JSON.stringify(settings) !== JSON.stringify(now.settings) ? { ...now, settings } : now;
     });
-  }, [ready, amend]);
+  }, [ready, amend, opening]);
   useEffect(() => {
     if (!ready || !early.length) return;
     const timer = setTimeout(() => {
-      for (const { files, settings } of early) put(files, settings);
+      for (const { next, label } of early) change(next, label);
       setEarly([]);
     });
     return () => clearTimeout(timer);
-  }, [ready, early, put]);
+  }, [ready, early, change]);
   useEffect(() => {
     if (settled.current) saveSettings(work.settings);
   }, [work.settings]);
 
-  const { forget } = draft;
   return {
     work,
     item: work.items.find(({ id }) => id === work.active) ?? null,
@@ -148,19 +160,14 @@ export function useWork(first: { name: string; source: string }): Desk {
         return items.some((item, index) => item !== now.items[index]) ? { ...now, items } : now;
       }),
     rename: (id, name) => change((now) => ({ ...now, items: now.items.map((item) => (item.id === id ? { ...item, name } : item)) }), `name-${id}`),
-    remove: (id) => {
+    remove: (id) =>
       change((now) => {
         const at = now.items.findIndex((item) => item.id === id);
         const items = now.items.filter((item) => item.id !== id);
         if (items.length === 1) return { ...now, items, active: items[0].id };
         return { ...now, items, active: now.active === id ? (items[Math.min(at, items.length - 1)]?.id ?? null) : now.active };
-      });
-      if (work.items.length === 1) void forget();
-    },
-    clear: () => {
-      change((now) => ({ ...now, items: [], active: null }));
-      void forget();
-    },
-    set: (settings, label) => change((now) => ({ ...now, settings: { ...now.settings, ...settings } }), label),
+      }),
+    clear: () => change((now) => ({ ...now, items: [], active: null })),
+    set: (settings, label) => put((now) => ({ ...now, settings: { ...now.settings, ...(typeof settings === "function" ? settings(now.settings) : settings) } }), label),
   };
 }

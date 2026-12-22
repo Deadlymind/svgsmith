@@ -10,10 +10,10 @@ import { bytesOf } from "@/lib/svg/optimize";
 import { svgDataUri } from "@/lib/svg/raster";
 import { checkSet, matchFile, type Trait, TRAITS } from "@/lib/svg/set";
 import { describeFinding, TRAIT_NAMES } from "@/lib/svg/set-words";
-import { forPage, needsPage, type SpriteHome, symbolPicture, toSprite, usage } from "@/lib/svg/sprite";
+import { forPage, hasLinks, type SpriteHome, symbolPicture, toSprite, usage } from "@/lib/svg/sprite";
 import type { Ready } from "./actions";
 import type { Looks } from "./bench";
-import { Broken } from "./broken";
+import { Broken, brokenText } from "./broken";
 import { CodeBlock } from "./code-block";
 import { Divider } from "./divider";
 import { Menu } from "./menu";
@@ -85,7 +85,7 @@ function SpritePane({ ready, broken, waiting, look, onLook }: Pick<Props, "ready
             <span>Inside the page</span>
           </label>
         </fieldset>
-        {home === "file" && needsPage(sprite) ? <p className="note bad">Some icons use gradients, clipping or filters. Browsers may leave those out when the sprite is a file of its own, but not when it is inside the page.</p> : null}
+        {home === "file" && hasLinks(sprite) ? <p className="note">Some icons use gradients, clipping or filters. Chrome draws them from a separate file too. If another browser leaves them out, put the sprite inside the page.</p> : null}
         <Broken names={broken} />
         {sprite.skipped.length ? (
           <p className="note bad">
@@ -168,7 +168,9 @@ export function SetBench({ desk, results, ready, broken, looks, look, onLook }: 
                 ? t("These files have little in common, so they are not compared as an icon set.")
                 : odd
                   ? plural(odd, "{count} file stands out from the set.", "{count} files stand out from the set.")
-                  : t("Grid, line width, line ends, colours and optical size agree.")}
+                  : broken.length
+                    ? brokenText(broken)
+                    : t("Grid, line width, line ends, colours and optical size agree.")}
           </p>
           {traits.length ? (
             <div className="family-match">
@@ -196,6 +198,7 @@ export function SetBench({ desk, results, ready, broken, looks, look, onLook }: 
         <ul className="family-grid" tabIndex={-1}>
           {items.map((item) => {
             const last = results.last(item);
+            const failed = results.outcome(item)?.status === "error";
             const notes = shown.filter(({ id }) => id === item.id);
             return (
               <li key={item.id} data-odd={notes.length > 0 || undefined}>
@@ -204,8 +207,8 @@ export function SetBench({ desk, results, ready, broken, looks, look, onLook }: 
                   <span className="family-title" data-user-content="" translate="no" title={item.name}>
                     {item.name.replace(/\.svg$/i, "")}
                   </span>
-                  <span className="family-size">
-                    {results.outcome(item)?.status === "error" ? t("The markup has an error") : last ? <bdi dir="ltr">{`${amount(last.after.raw)} (${changeText(last.before.raw, last.after.raw)})`}</bdi> : t("Optimising…")}
+                  <span className="family-size" data-bad={failed || undefined}>
+                    {failed ? t("The markup has an error") : last ? <bdi dir="ltr">{`${amount(last.after.raw)} (${changeText(last.before.raw, last.after.raw)})`}</bdi> : t("Optimising…")}
                   </span>
                   {notes.map((note) => (
                     <span key={note.trait} className="family-note">

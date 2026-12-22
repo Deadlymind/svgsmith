@@ -530,9 +530,9 @@ div.panel-head h2 {
 }
 
 /* Export */
+/* No box of its own, so that the way out can stay at the foot of the whole drawer. */
 .export {
-  display: grid;
-  gap: 22px;
+  display: contents;
 }
 .export > * {
   min-width: 0;
@@ -547,6 +547,9 @@ div.panel-head h2 {
   padding: 12px 20px;
   border-top: 1px solid var(--line);
   background: var(--sheet);
+}
+.export-out .button {
+  padding-inline: 12px;
 }
 /* Padding below it would let the choices show through under the button. */
 .drawer:has(.export-out) {
@@ -1156,6 +1159,9 @@ button.verdict {
   color: var(--soft);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+}
+.family-size[data-bad] {
+  color: var(--bad);
 }
 .family-note {
   padding: 4px 8px 0;
