@@ -42,6 +42,19 @@ describe("grips", () => {
     expect(removeGrip(drawing, handle, 2).source).toContain("C400 400 800 600 800 800");
   });
 
+  it("hold a circle at its middle and at its rim", () => {
+    const round = read('<circle cx="8" cy="8" r="4"/><ellipse cx="4" cy="4" rx="2" ry="1"/><circle cx="20" cy="20" r=".5"/>');
+    expect(gripsOf(round).map(({ part, x, y }) => [part, x, y])).toEqual([["node", 8, 8], ["out", 12, 8], ["node", 4, 4], ["into", 4, 3], ["out", 6, 4], ["node", 20, 20]]);
+    const [middle, rim, , top] = gripsOf(round);
+    expect(moveGrip(round, middle, 9.126, 8, 2)).toContain('<circle cx="9.13" cy="8" r="4"/>');
+    expect(moveGrip(round, rim, 8, 3, 2)).toContain('<circle cx="8" cy="8" r="5"/>');
+    expect(moveGrip(round, top, 4, 7, 2)).toContain('<ellipse cx="4" cy="4" rx="2" ry="3"/>');
+    expect(moveGrip(round, rim, 8, 8, 2)).toContain('r="0.01"');
+    expect(removeGrip(round, middle, 2)).toMatchObject({ whole: true });
+    // The rim of a small one is there once the circle is chosen.
+    expect(gripsOf(round, round.shapes[2].index)).toHaveLength(2);
+  });
+
   it("can be added halfway", () => {
     expect(addAfter(drawing, gripsOf(drawing)[0], 1)).toContain('d="M2 2 7 2 12 2v10z"');
   });

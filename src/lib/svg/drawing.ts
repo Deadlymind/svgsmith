@@ -168,9 +168,24 @@ export function readDrawing(source: string): Drawing | null {
 
 export const shapeAt = (drawing: Drawing, index: number | null): DrawnShape | undefined => drawing.shapes.find((shape) => shape.index === index);
 
+export type Round = { cx: number; cy: number; rx: number; ry: number };
+
+/** Circles and ellipses are not taken apart. They are held at their middle and pulled wider at their rim. */
+export function roundOf({ kind, tag }: DrawnShape): Round | null {
+  if (kind !== "circle" && kind !== "ellipse") return null;
+  const value = (name: string) => number(tag, name) ?? 0;
+  return { cx: value("cx"), cy: value("cy"), rx: value(kind === "circle" ? "r" : "rx"), ry: value(kind === "circle" ? "r" : "ry") };
+}
+
 /** All outlines of a shape in the coordinates of the drawing. */
 export function pointsOf(shape: DrawnShape): Outline[] {
   const place = <T extends Point>(point: T): T => ({ ...point, ...apply(shape.matrix, point.x, point.y) });
+  const round = roundOf(shape);
+  if (round) {
+    const { cx, cy, rx, ry } = round;
+    const middle = { x: cx, y: cy, ends: [], into: null, out: place({ x: cx + rx, y: cy, segment: 0 }) };
+    return [{ closed: true, nodes: [{ ...place(middle), into: shape.kind === "ellipse" ? place({ x: cx, y: cy - ry, segment: 0 }) : null }] }];
+  }
   return outlines(shape.segments).map((outline) => ({
     closed: outline.closed,
     nodes: outline.nodes.map((node) => ({ ...place(node), into: node.into && place(node.into), out: node.out && place(node.out) })),
@@ -215,6 +230,20 @@ export function writeShape(drawing: Drawing, shape: DrawnShape, segments: readon
     return applyChanges(source, changeAttribute(tag, "points", corners.map((one) => `${num(one.x, exact)},${num(one.y, exact)}`).join(" ")));
   }
   return applyChanges(source, asPath(source, tag, printPath(segments, Math.max(digits, 3))));
+}
+
+/** Moves a circle or an ellipse, or changes its radius. Nothing but the numbers concerned is written anew. */
+export function writeRound(drawing: Drawing, shape: DrawnShape, next: Round, digits: number): string {
+  const before = roundOf(shape);
+  if (!before) return drawing.markup.source;
+  const names = shape.kind === "circle" ? { cx: "cx", cy: "cy", rx: "r" } : { cx: "cx", cy: "cy", rx: "rx", ry: "ry" };
+  return applyChanges(
+    drawing.markup.source,
+    Object.entries(names).flatMap(([key, name]) => {
+      const value = next[key as keyof Round];
+      return Math.abs(value - before[key as keyof Round]) < 1e-9 ? [] : changeAttribute(shape.tag, name, num(value, digits));
+    }),
+  );
 }
 
 /** Takes a whole element out, with the blank line it would leave. */

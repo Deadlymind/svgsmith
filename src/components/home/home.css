@@ -13,7 +13,7 @@
   gap: 12px 40px;
   padding: 30px var(--gutter) 26px;
 }
-.hero-film > :not(.stage) {
+.hero-film > :not(.stage, .unseen) {
   position: relative;
   z-index: 1;
 }
@@ -112,17 +112,27 @@
 }
 
 .hero-ruler {
-  align-self: end;
+  grid-column: 1 / -1;
 }
+/* The title block of an engineering drawing sits in the corner of the sheet. */
 .hero-readout {
-  align-self: end;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 24px;
-  min-height: 44px;
+  grid-row: 3;
+  grid-column: 1 / -1;
+  place-self: end;
+  display: grid;
+  min-width: 236px;
+  border: 1px solid var(--ink);
+  background: var(--ground);
+  font-size: 16px;
   font-weight: 500;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
+}
+.hero-readout .switch {
+  padding: 8px 14px;
+}
+.hero-readout > * + * {
+  border-top: 1px solid var(--ink);
 }
 .hero-changed input:checked {
   border-color: var(--mark);
@@ -130,6 +140,8 @@
 }
 .hero-back {
   display: flex;
+  gap: 4px;
+  padding: 2px 6px;
 }
 
 .hero-file {
@@ -193,29 +205,524 @@
     width: round(down, 100%, 48px);
     margin-block: 8px;
   }
+  .hero-readout {
+    grid-row: auto;
+    place-self: start;
+    grid-auto-flow: column;
+  }
+  .hero-readout > * + * {
+    border-top: 0;
+    border-inline-start: 1px solid var(--ink);
+  }
 }
 @media (max-width: 860px) {
+  /* One column, in which the weight stands between the drawing and the ruler that changes it. */
   .hero {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
     min-height: 0;
+    padding: 22px var(--gutter) 0;
+    overflow: clip;
   }
+  .hero-film,
   .hero-file {
-    grid-template-rows: auto auto 300px;
-    border-block-start: 1px solid var(--ink);
-    border-inline-start: 0;
-    padding-inline: var(--gutter);
+    display: contents;
+  }
+  .hero-film > *,
+  .hero-file > * {
+    order: 3;
+  }
+  .hero-film > :is(h1, .hero-lead, .hero-doors, .stage) {
+    order: 1;
+  }
+  .hero-file > :is(.hero-weight, .hero-was) {
+    position: relative;
+    order: 2;
+  }
+  .hero-was {
+    margin: -6px 0 0;
+  }
+  .hero-file .hero-code {
+    order: 4;
+    height: 260px;
+    margin-inline: calc(var(--gutter) * -1);
+    padding: 18px var(--gutter) 0;
+    border-top: 1px solid var(--ink);
+    background: var(--sheet);
   }
 }
 @media (max-width: 760px) {
-  .hero-film {
-    gap: 14px;
-    padding-block: 20px 24px;
-  }
   .hero-lead {
     font-size: 17px;
   }
+  .hero-doors {
+    flex-wrap: nowrap;
+  }
   .hero-doors .button {
     flex: 1 1 auto;
+    padding-inline: 10px;
+    font-size: 16px;
+  }
+  .hero-weight strong {
+    font-size: 58px;
+  }
+  .hero-readout {
+    width: 100%;
+    min-width: 0;
+    grid-auto-columns: 1fr;
+  }
+  .hero-readout .switch {
+    padding: 10px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .ruler-lines {
+    margin-top: 30px;
+  }
+}
+
+/* What each step took off: a slab that gets shorter with every blow */
+.stairs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px clamp(24px, 5vw, 80px);
+  align-items: end;
+  padding: clamp(56px, 8vw, 120px) var(--gutter);
+  background: var(--field);
+  color: var(--on-field);
+}
+.stairs-text {
+  max-width: 52ch;
+  font-size: 18px;
+}
+.stairs ol {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 2px;
+  margin-top: 28px;
+  /* Room for the figure behind the longest bar */
+  padding-inline-end: 84px;
+  font-variant-numeric: tabular-nums;
+}
+.stairs li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+.stairs li::before,
+.stairs li::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+}
+.stairs li::before {
+  inset-inline-start: 0;
+  width: var(--to);
+  background: var(--on-field);
+}
+.stairs li::after {
+  inset-inline-start: var(--to);
+  width: max(2px, calc(var(--from) - var(--to)));
+  background: var(--field-hot);
+}
+.stairs li.stairs-end::after {
+  display: none;
+}
+.stairs li span {
+  position: relative;
+  z-index: 1;
+  padding-inline-start: 14px;
+  color: #10302c;
+  font-weight: 500;
+}
+.stairs li strong {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: calc(var(--from) + 10px);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.stairs li.stairs-end :is(span, strong) {
+  font: 700 21px/1 var(--display);
+}
+.stairs-rest {
+  grid-column: 2;
+  max-width: 52ch;
+  justify-self: end;
+  color: var(--field-soft);
+}
+
+/* Twelve icons on shared guides */
+.set {
+  padding: clamp(56px, 8vw, 120px) var(--gutter);
+}
+.set-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 16px clamp(24px, 4vw, 64px);
+  align-items: end;
+}
+.set-head p {
+  font-size: 18px;
+}
+.set-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin-top: clamp(32px, 5vw, 64px);
+}
+.set-row li {
+  --size: min(100%, 104px);
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  justify-items: center;
+}
+.set-icon {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  opacity: 0;
+  /* Most of the set reaches from one line to the other. */
+  background:
+    linear-gradient(var(--guide), var(--guide)) 0 6.25% / 100% 1px no-repeat,
+    linear-gradient(var(--guide), var(--guide)) 0 93.75% / 100% 1px no-repeat;
+  transition: opacity 0.2s;
+}
+.set-icon[data-shown] {
+  opacity: 1;
+}
+.set-icon svg {
+  width: var(--size);
+  height: auto;
+  margin-inline: auto;
+}
+.set-name {
+  margin-top: 10px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.set-row [data-odd] .set-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+.set-note {
+  display: grid;
+  gap: 4px;
+  min-height: 84px;
+  padding: 6px 6px 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--hot-text);
+}
+.set-sprite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px clamp(24px, 4vw, 64px);
+  align-items: center;
+  margin-top: 20px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ink);
+}
+.set-sprite p {
+  font: 600 clamp(20px, 1.9vw, 27px) / 1.2 var(--display);
+}
+.set-sprite pre {
+  overflow-x: auto;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.set-doors {
+  display: grid;
+  gap: 8px;
+}
+
+/* One drawing, joined to its files by curves */
+.outputs {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(260px, 27%) minmax(0, 1fr);
+  gap: 40px clamp(56px, 9vw, 150px);
+  align-items: center;
+  padding: clamp(56px, 8vw, 120px) var(--gutter);
+  background: var(--well);
+}
+.out-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--guide);
+  stroke-width: 1.5px;
+}
+.out-from {
+  position: relative;
+  display: grid;
+  gap: 24px;
+}
+.out-drawing {
+  position: relative;
+  width: 100%;
+  max-width: 330px;
+  aspect-ratio: 1;
+  border: 1px solid #10302c;
+  background: #fbfdfc;
+  --sheet: #fbfdfc;
+  --hot: #d9480f;
+}
+.out-drawing img {
+  width: 100%;
+  height: 100%;
+}
+.out-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 330px;
+}
+.out-pick legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.out-pick label {
+  position: relative;
+  flex: 1 1 44px;
+  height: 46px;
+  max-width: 60px;
+}
+.out-pick input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 1px solid #627a76;
+  background: #fbfdfc;
+}
+.out-pick input:hover {
+  border-color: #10302c;
+}
+.out-pick input:checked {
+  outline: 3px solid var(--ink);
+  outline-offset: -1px;
+}
+.out-pick input:focus-visible {
+  outline: 3px solid var(--guide);
+  outline-offset: 2px;
+}
+.out-pick img {
+  position: absolute;
+  inset: 0;
+  width: 26px;
+  height: 26px;
+  margin: auto;
+  pointer-events: none;
+}
+/* Sheets of paper: they stay light in the dark. */
+.out-files {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+.out-files li {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 18px 20px 20px;
+  border: 1px solid #10302c;
+  background: #fbfdfc;
+  color: #10302c;
+  --ink: #10302c;
+  --sheet: #fbfdfc;
+}
+.out-files h3 {
+  overflow-wrap: anywhere;
+}
+.out-files p {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.out-files .button {
+  justify-self: start;
+  align-self: end;
+  margin-top: 4px;
+}
+.out-files pre {
+  max-height: 156px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 17px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.out-svg {
+  grid-column: 1 / span 5;
+}
+.out-png {
+  grid-column: 6 / span 3;
+}
+.out-jsx {
+  grid-column: 9 / span 4;
+}
+.out-css {
+  grid-column: 1 / span 6;
+}
+.out-icons {
+  grid-column: 7 / span 6;
+}
+.out-pixels {
+  width: 160px;
+  height: 160px;
+  image-rendering: pixelated;
+}
+.out-live {
+  min-height: 48px;
+  padding-inline-start: 62px;
+  display: flex;
+  align-items: center;
+  background: 0 50% / 48px 48px no-repeat;
+  font-weight: 600;
+}
+[dir="rtl"] .out-live {
+  background-position-x: 100%;
+}
+.out-sizes {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  overflow: hidden;
+}
+
+/* A hostile file with everything struck out that does not belong to a picture */
+.unsafe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 32px clamp(24px, 6vw, 100px);
+  align-items: center;
+  padding: clamp(56px, 8vw, 120px) var(--gutter);
+  background: #0b7a75;
+  color: #ffffff;
+}
+.dark .unsafe {
+  background: #0a4a47;
+}
+.unsafe-text {
+  display: grid;
+  gap: 18px;
+  font-size: 18px;
+}
+.unsafe pre {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.unsafe del {
+  padding-block: 1px;
+  background: #10302c;
+  color: #ffb48a;
+  text-decoration-thickness: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (max-width: 1180px) {
+  .set-row {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+  .set-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .set-head .button {
+    justify-self: start;
+  }
+  .set-sprite {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .set-sprite p {
+    grid-column: 1 / -1;
+  }
+  .outputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .out-wires {
+    display: none;
+  }
+  .out-from {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  .out-from h2 {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 860px) {
+  .stairs,
+  .unsafe {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stairs-rest {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .out-files li {
+    grid-column: span 6;
+  }
+  .out-svg,
+  .out-css,
+  .out-icons {
+    grid-column: 1 / -1 !important;
+  }
+}
+@media (max-width: 760px) {
+  .stairs ol {
+    gap: 9px;
+    padding-inline-end: 62px;
+  }
+  /* The bars are too short to hold a name. */
+  .stairs li {
+    height: 42px;
+    align-items: start;
+  }
+  .stairs li::before,
+  .stairs li::after {
+    inset-block: 24px 0;
+  }
+  .stairs li span {
+    padding: 0;
+    color: var(--on-field);
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .stairs li strong {
+    top: 22px;
+    font-size: 15px;
+  }
+  .stairs li.stairs-end :is(span, strong) {
+    font-size: 17px;
+    line-height: 22px;
+  }
+  .set-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .set-note {
+    min-height: 58px;
+  }
+  .set-sprite {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .out-from {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .out-files li {
+    grid-column: 1 / -1 !important;
   }
 }

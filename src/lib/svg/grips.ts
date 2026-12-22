@@ -1,16 +1,20 @@
 /** Everything in a drawing that can be taken hold of, and what happens when it is moved. */
-import { type DrawnShape, type Drawing, pointsOf, removeShape, shapeAt, toShape, writeShape } from "./drawing";
+import { type DrawnShape, type Drawing, pointsOf, removeShape, roundOf, shapeAt, toShape, writeRound, writeShape } from "./drawing";
 import { type Point, scaleOf } from "./matrix";
 import { type Handle, moveHandle, moveNode, type NodeRef, removeNode, splitAfter } from "./path";
 
 export type Grip = Point & { shape: number; ref: NodeRef; part: "node" | Handle };
 
-/** The points of one shape or of all of them, in the order they are drawn. Handles that lie on their point are left out. */
+/**
+ * The points of one shape or of all of them, in the order they are drawn. Handles that lie on their point are
+ * left out, and among all the others the rims of small circles too: a rivet is one point.
+ */
 export function gripsOf(drawing: Drawing, only?: number | null): Grip[] {
-  const tiny = Math.max(drawing.box.width, drawing.box.height) * 1e-4;
+  const size = Math.max(drawing.box.width, drawing.box.height);
   const grips: Grip[] = [];
   for (const shape of drawing.shapes) {
     if (only !== undefined && shape.index !== only) continue;
+    const tiny = size * (only === undefined && roundOf(shape) ? 0.03 : 1e-4);
     pointsOf(shape).forEach((outline, index) => {
       outline.nodes.forEach((node, at) => {
         const ref = { outline: index, node: at };
@@ -57,6 +61,14 @@ export function moveGrip(drawing: Drawing, grip: Grip, x: number, y: number, dig
   if (!shape || !place) return drawing.markup.source;
   const exact = digitsIn(shape, digits);
   const [px, py] = [settle(place.x, exact), settle(place.y, exact)];
+  const round = roundOf(shape);
+  if (round) {
+    const { cx, cy } = round;
+    // The rim of a circle can be pulled in any direction, that of an ellipse along its axes.
+    const reach = settle(shape.kind === "circle" ? Math.hypot(place.x - cx, place.y - cy) : grip.part === "out" ? Math.abs(place.x - cx) : Math.abs(place.y - cy), exact) || 10 ** -exact;
+    const next = grip.part === "node" ? { ...round, cx: px, cy: py } : grip.part === "out" ? { ...round, rx: reach } : { ...round, ry: reach };
+    return writeRound(drawing, shape, next, exact);
+  }
   const segments = grip.part === "node" ? moveNode(shape.segments, grip.ref, px, py) : moveHandle(shape.segments, grip.ref, grip.part, px, py, free);
   return writeShape(drawing, shape, segments, exact);
 }
@@ -66,6 +78,7 @@ export function removeGrip(drawing: Drawing, grip: Grip, digits: number): { sour
   const shape = shapeAt(drawing, grip.shape);
   if (!shape) return { source: drawing.markup.source, whole: false };
   const exact = digitsIn(shape, digits);
+  if (roundOf(shape)) return { source: removeShape(drawing, shape), whole: true };
   if (grip.part !== "node") {
     const node = pointsOf({ ...shape, matrix: [1, 0, 0, 1, 0, 0] })[grip.ref.outline].nodes[grip.ref.node];
     return { source: writeShape(drawing, shape, moveHandle(shape.segments, grip.ref, grip.part, node.x, node.y, true), exact), whole: false };

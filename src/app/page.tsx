@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
-import { rhinoceros } from "@/components/home/data";
+import { inked, rhinoceros, smithy, whatEachStepTook } from "@/components/home/data";
 import { Hero } from "@/components/home/hero";
+import { Outputs } from "@/components/home/outputs";
+import { IconSet } from "@/components/home/set";
+import { Stairs } from "@/components/home/stairs";
+import { Unsafe } from "@/components/home/unsafe";
 import { siteConfig } from "@/lib/site";
 import "@/components/home/home.css";
 
@@ -18,10 +22,15 @@ const jsonLd = {
 };
 
 export default function Home() {
+  const set = smithy();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Hero sample={rhinoceros()} />
+      <Stairs {...whatEachStepTook()} />
+      <IconSet set={set} />
+      <Outputs icons={inked(set.after)} />
+      <Unsafe />
     </>
   );
 }

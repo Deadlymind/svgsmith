@@ -104,8 +104,13 @@ export type Diff = {
 /** The longer side of the pictures that are compared. */
 export const CHECK_SIDE = 960;
 const MARK = [224, 0, 176, 255];
-/** A channel has to move this far (out of 255) for a pixel to count as changed. */
-const THRESHOLD = 48;
+/**
+ * How far a channel has to move, out of 255. The soft edge of a shape that shifts by a tenth of a pixel
+ * changes a little everywhere, which nobody can see: a pixel on its own has to change by a third. Where all
+ * its neighbours change as well a whole area has another colour, and there the smallest step counts.
+ */
+const EDGE = 80;
+const AREA = 8;
 
 async function renderForDiff(svg: string, width: number, height: number): Promise<{ data: Uint8ClampedArray; ratio: number }> {
   const prepared = prepare(svg);
@@ -129,8 +134,7 @@ export async function compareSvgs(before: string, after: string): Promise<Diff> 
   const width = Math.max(8, Math.round(reference.width * scale));
   const height = Math.max(8, Math.round(reference.height * scale));
   const [a, b] = await Promise.all([renderForDiff(before, width, height), renderForDiff(after, width, height)]);
-  const marks = new ImageData(width, height);
-  let changed = 0;
+  const moved = new Uint8Array(width * height);
   for (let i = 0; i < a.data.length; i += 4) {
     const aa = a.data[i + 3];
     const ba = b.data[i + 3];
@@ -139,13 +143,26 @@ export async function compareSvgs(before: string, after: string): Promise<Diff> 
       const d = Math.abs((a.data[i + c] * aa - b.data[i + c] * ba) / 255);
       if (d > delta) delta = d;
     }
-    if (delta <= THRESHOLD) continue;
-    changed += 1;
-    const column = (i / 4) % width;
-    const row = (i / 4 - column) / width;
+    moved[i / 4] = Math.min(255, delta);
+  }
+  const marks = new ImageData(width, height);
+  let changed = 0;
+  const around = (at: number, visit: (index: number) => void) => {
+    const column = at % width;
+    const row = (at - column) / width;
     for (let y = Math.max(0, row - 1); y <= Math.min(height - 1, row + 1); y++) {
-      for (let x = Math.max(0, column - 1); x <= Math.min(width - 1, column + 1); x++) marks.data.set(MARK, (y * width + x) * 4);
+      for (let x = Math.max(0, column - 1); x <= Math.min(width - 1, column + 1); x++) visit(y * width + x);
     }
+  };
+  for (let at = 0; at < moved.length; at++) {
+    if (moved[at] <= AREA) continue;
+    let whole = true;
+    if (moved[at] <= EDGE) around(at, (index) => {
+      if (moved[index] <= AREA) whole = false;
+    });
+    if (!whole) continue;
+    changed += 1;
+    around(at, (index) => marks.data.set(MARK, index * 4));
   }
   return { changed, pixels: width * height, ratioChanged: Math.abs(a.ratio - b.ratio) / a.ratio > 0.01, marks };
 }

@@ -159,7 +159,10 @@ export function unsafeParts(source: string): { from: number; to: number; kind: K
       continue;
     }
     for (const one of tag.attributes) {
-      const kind = judge(name, one.name.slice(one.name.indexOf(":") + 1).toLowerCase(), one.value);
+      const own = one.name.slice(one.name.indexOf(":") + 1).toLowerCase();
+      const css: SanitizeReport = { scripts: 0, handlers: 0, external: 0 };
+      if (own === "style") cleanCss(one.value, css);
+      const kind = css.external ? "external" : css.scripts ? "scripts" : judge(name, own, one.value);
       if (kind && !one.name.startsWith("xmlns")) found.push({ from: one.start, to: one.end, kind });
     }
     if (name === "style") {

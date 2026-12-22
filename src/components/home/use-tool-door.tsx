@@ -6,16 +6,21 @@ import { isWriting, useIntake } from "@/kit";
 import { ACCEPT, readFiles, sendToTool, type Waiting } from "@/lib/svg/incoming";
 import { looksLikeSvg, normalizeInput } from "@/lib/svg/parse";
 
-/** Takes files, or pasted markup, anywhere on the page and opens the tool with them. */
-export function useToolDoor(): { pick: () => void; field: ReactNode; open: (waiting: Waiting) => void } {
+/** Opens the tool with files in its hands. */
+export function useOpenTool(): (waiting: Waiting) => void {
   const router = useRouter();
-  const open = useCallback(
-    (waiting: Waiting) => {
+  return useCallback(
+    (waiting) => {
       sendToTool(waiting);
       router.push("/optimize/");
     },
     [router],
   );
+}
+
+/** Takes files, or pasted markup, anywhere on the page. To be used once. */
+export function useToolDoor(): { pick: () => void; field: ReactNode; open: (waiting: Waiting) => void } {
+  const open = useOpenTool();
   const { pick, field } = useIntake({
     accept: ACCEPT,
     multiple: true,

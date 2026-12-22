@@ -1,4 +1,15 @@
-export type Sample = { name: string; label: string; hint: string; path?: string; markup?: string };
+import { locale } from "@/i18n";
+import { SMITHY } from "./icon-set";
+import type { Incoming } from "./incoming";
+import { sampleCopy } from "./sample-copy";
+
+export type Sample = {
+  id: string;
+  label: string;
+  hint: string;
+  /** Where the file is, or the files themselves. */
+  from: string | Incoming[];
+};
 
 /**
  * A deliberately hostile file, kept as a string rather than a file under /samples so that it is
@@ -6,7 +17,7 @@ export type Sample = { name: string; label: string; hint: string; path?: string;
  * image, an external <use> target and a CSS import. None of it runs or loads inside SVGSmith,
  * and the "Strip scripts and external references" clean-up removes all of it from the output.
  */
-const UNSAFE_MARKUP = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="160" viewBox="0 0 240 160" onload="window.__svgsmithProbe = 'onload ran'">
+export const UNSAFE_MARKUP = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="160" viewBox="0 0 240 160" onload="window.__svgsmithProbe = 'onload ran'">
   <title>Untrusted example</title>
   <style>
     @import url("https://example.invalid/tracker.css");
@@ -24,22 +35,23 @@ const UNSAFE_MARKUP = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http
 </svg>
 `;
 
+export const RHINOCEROS = "/samples/rhinoceros.svg";
+
 export const SAMPLES: Sample[] = [
-  { name: "anvil-badge.svg", label: "Anvil badge", hint: "Logo exported from an editor: metadata, IDs, long decimals", path: "/samples/anvil-badge.svg" },
-  { name: "forge-at-night.svg", label: "Forge at night", hint: "Illustration with gradients and a few hundred shapes", path: "/samples/forge-at-night.svg" },
-  { name: "pen-tool-icon.svg", label: "Pen tool icon", hint: "24 px stroke icon styled with CSS classes", path: "/samples/pen-tool-icon.svg" },
-  { name: "untrusted-example.svg", label: "Untrusted example", hint: "Carries a script, event handlers and remote references", markup: UNSAFE_MARKUP },
+  { id: "rhinoceros", label: "Rhinoceros", hint: "Riveted plates, exported by a wasteful drawing program", from: RHINOCEROS },
+  { id: "smithy", label: "Smithy icons", hint: "A set of twelve in which four do not match", from: SMITHY.map(({ name, svg }) => ({ name, text: svg })) },
+  { id: "forge", label: "Forge at night", hint: "Illustration with gradients and a few hundred shapes", from: "/samples/forge-at-night.svg" },
+  { id: "badge", label: "Anvil badge", hint: "Logo exported from an editor: metadata, IDs, long decimals", from: "/samples/anvil-badge.svg" },
+  { id: "pen", label: "Pen tool icon", hint: "24 px stroke icon styled with CSS classes", from: "/samples/pen-tool-icon.svg" },
+  { id: "untrusted", label: "Untrusted example", hint: "Carries a script, event handlers and remote references", from: [{ name: "untrusted-example.svg", text: UNSAFE_MARKUP }] },
 ];
 
-type BundledSample = { name: string; text: string; bundled: true };
-
-export async function loadSample(sample: Sample): Promise<BundledSample> {
-  if (sample.markup !== undefined) return { bundled: true, name: sample.name, text: sample.markup };
-  const response = await fetch(sample.path!);
-  if (!response.ok) throw new Error(`Could not load ${sample.name}`);
-  return { bundled: true, name: sample.name, text: await response.text() };
-}
-
-export async function loadSamples(): Promise<BundledSample[]> {
-  return Promise.all(SAMPLES.map(loadSample));
+/** The files of a sample, with their titles and labels in the language of the page. */
+export async function loadSample({ from }: Sample): Promise<Incoming[]> {
+  if (typeof from !== "string") return from.map(({ name, text }) => ({ name, text: sampleCopy(text, locale()), sample: true }));
+  const response = await fetch(from);
+  if (!response.ok) throw new Error(`${from} answered with ${response.status}`);
+  const text = await response.text();
+  // The rhinoceros is weighed on the home page too. It is the same there in every language.
+  return [{ name: from.slice(from.lastIndexOf("/") + 1), text: from === RHINOCEROS ? text : sampleCopy(text, locale()), sample: true }];
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { boundsOf, type Drawing, pointsOf, readDrawing, removeShape, toShape, writeShape } from "./drawing";
-import { moveNode, removeNode } from "./path";
+import { moveNode, outlines, removeNode } from "./path";
 
 const read = (body: string, root = 'viewBox="0 0 24 24"'): Drawing => {
   const drawing = readDrawing(`<svg xmlns="http://www.w3.org/2000/svg" ${root}>${body}</svg>`);
@@ -57,10 +57,10 @@ describe("writeShape", () => {
     expect(writeShape(drawing, polygon, removeNode(polygon.segments, { outline: 0, node: 2 }) ?? [], 0)).toContain('<polygon points="0,0 4,0"/>');
   });
 
-  it("turns a circle into a path when its points move", () => {
+  it("turns a circle into a path when it gets corners", () => {
     const drawing = read('<circle fill="red" cx="5" cy="5" r="4"><title>Ring</title></circle>');
     const [circle] = drawing.shapes;
-    expect(pointsOf(circle)[0].nodes).toHaveLength(4);
+    expect(outlines(circle.segments)[0].nodes).toHaveLength(4);
     const next = writeShape(drawing, circle, moveNode(circle.segments, { outline: 0, node: 0 }, 5, 0), 2);
     expect(next).toMatch(/<path d="M5 0C[^"]*Z" fill="red"><title>Ring<\/title><\/path>/);
     expect(read(next.slice(next.indexOf("<path"), next.lastIndexOf("</svg>"))).shapes[0].kind).toBe("path");
