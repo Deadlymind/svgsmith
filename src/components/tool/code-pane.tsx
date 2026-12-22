@@ -73,12 +73,12 @@ export function Editor({ value, onChange, onUndo, onRedo, errorLine, errorId, la
     if (!field || !to || document.activeElement === field) return;
     const { line, column } = lineOf(field.value, from);
     const top = line * LINE;
-    if (top < field.scrollTop || top > field.scrollTop + field.clientHeight - 3 * LINE) field.scrollTop = Math.max(0, top - field.clientHeight / 3);
+    if (top < field.scrollTop || top > field.scrollTop + field.clientHeight - 3 * LINE) field.scrollTo({ top: Math.max(0, top - field.clientHeight / 3) });
     const pen = document.createElement("canvas").getContext("2d");
     if (pen) {
       pen.font = getComputedStyle(field).font;
       const left = column * pen.measureText("0").width;
-      if (left < field.scrollLeft || left > field.scrollLeft + field.clientWidth * 0.7) field.scrollLeft = Math.max(0, left - 24);
+      if (left < field.scrollLeft || left > field.scrollLeft + field.clientWidth * 0.7) field.scrollTo({ left: Math.max(0, left - 24) });
     }
   }, [area, from, to]);
   // "Undo" in the context menu of the text area would only know about the typing in it.

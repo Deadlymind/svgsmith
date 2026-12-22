@@ -64,28 +64,26 @@ export function Strip({ desk, results, weight, ready, actions, onOpen }: Props) 
         )}
         {items.length > 1 ? (
           <Menu label={t("Switch to another file")} button={<ChevronsUpDown size={18} aria-hidden="true" />}>
-            {(close) => (
-              <ul>
-                <li>
-                  <button type="button" aria-current={!item || undefined} onClick={() => (desk.show(null), close())}>
-                    <b>{t("All files as a set")}</b>
-                  </button>
-                </li>
-                {items.map((one) => {
-                  const last = results.last(one);
-                  return (
-                    <li key={one.id}>
-                      <button type="button" aria-current={one.id === work.active || undefined} onClick={() => (desk.show(one.id), close())}>
-                        <span data-user-content="" translate="no">
-                          {one.name}
-                        </span>
-                        {last ? <small>{amount(last.after.raw)}</small> : null}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <ul>
+              <li>
+                <button type="button" aria-current={!item || undefined} onClick={() => desk.show(null)}>
+                  <b>{t("All files as a set")}</b>
+                </button>
+              </li>
+              {items.map((one) => {
+                const last = results.last(one);
+                return (
+                  <li key={one.id}>
+                    <button type="button" aria-current={one.id === work.active || undefined} onClick={() => desk.show(one.id)}>
+                      <span data-user-content="" translate="no">
+                        {one.name}
+                      </span>
+                      {last ? <small>{amount(last.after.raw)}</small> : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </Menu>
         ) : null}
         <span className="strip-history">

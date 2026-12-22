@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { inked, rhinoceros, smithy, whatEachStepTook } from "@/components/home/data";
+import { inked, rhinoceros, smithy, START, whatEachStepTook } from "@/components/home/data";
 import { Hero } from "@/components/home/hero";
 import { Outputs } from "@/components/home/outputs";
 import { IconSet } from "@/components/home/set";
