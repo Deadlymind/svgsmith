@@ -168,7 +168,7 @@ export async function compareSvgs(before: string, after: string): Promise<Diff> 
 }
 
 /** "same": nobody can see a difference. "traces": a few pixels along the edges. "different": worth a look. */
-export function verdictOf({ changed, pixels, ratioChanged }: Diff): "same" | "traces" | "different" {
+export function verdictOf({ changed, pixels, ratioChanged }: Omit<Diff, "marks">): "same" | "traces" | "different" {
   if (ratioChanged || changed / pixels >= 0.002) return "different";
   return changed ? "traces" : "same";
 }
