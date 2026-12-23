@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { type ReactNode, useRef } from "react";
 import { LanguageMenu } from "@/app/language";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { Kit, LoadoutButton } from "@/kit";
 import { pages, siteConfig } from "@/lib/site";
 import { useCalmClicks } from "./use-calm-clicks";
@@ -21,13 +22,14 @@ function Header({ route }: { route: string }) {
   return (
     <header className="top">
       <Link className="top-name" href="/" translate="no" aria-current={route === "/" ? "page" : undefined}>
-        <img src="/icon.svg" alt="" width={32} height={32} />
+        <img src="/kit/icons/svgsmith.svg" alt="" width={32} height={32} />
         <span>{siteConfig.name}</span>
       </Link>
       <nav className="top-pages" aria-label="Main">
         {links}
       </nav>
       <div className="top-actions">
+        <DesignSwitch here="new" />
         <LanguageMenu />
         <button type="button" className="icon-button" aria-label="Change theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
           <Sun className="theme-sun" size={20} aria-hidden="true" />
@@ -43,6 +45,7 @@ function Header({ route }: { route: string }) {
           Home
         </Link>
         {links}
+        <DesignSwitch here="new" row />
       </nav>
     </header>
   );

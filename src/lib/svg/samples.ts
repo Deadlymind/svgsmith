@@ -50,7 +50,7 @@ export const SAMPLES: Sample[] = [
 /** The files of a sample, with their titles and labels in the language of the page. */
 export async function loadSample({ from }: Sample): Promise<Incoming[]> {
   if (typeof from !== "string") return from.map(({ name, text }) => ({ name, text: sampleCopy(text, locale()) }));
-  const response = await fetch(from);
+  const response = await fetch(`${from}?look=new`, { credentials: "omit" });
   if (!response.ok) throw new Error(`${from} answered with ${response.status}`);
   const text = await response.text();
   // The rhinoceros is weighed on the home page too. It is the same there in every language.

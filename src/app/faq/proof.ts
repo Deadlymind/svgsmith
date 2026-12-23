@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { optimize } from "svgo/browser";
 import { SMITHY } from "@/lib/svg/icon-set";
-import { bytesOf, measure, run } from "@/lib/svg/optimize";
+import { bytesOf, run } from "@/lib/svg/optimize";
 import { DEFAULT_SETTINGS } from "@/lib/svg/plugins";
 import { SAMPLES } from "@/lib/svg/samples";
 
@@ -17,7 +17,7 @@ export function weighSamples(): Weighed[] {
     .map(({ label, from }) => {
       const files = typeof from === "string" ? [read(from)] : SMITHY.map(({ svg }) => svg);
       const sum = (weigh: (svg: string) => number) => files.reduce((total, svg) => total + weigh(svg), 0);
-      return { label, before: sum((svg) => measure(svg).raw), after: sum((svg) => bytesOf(run(optimize, svg, DEFAULT_SETTINGS).output)) };
+      return { label, before: sum(bytesOf), after: sum((svg) => bytesOf(run(optimize, svg, DEFAULT_SETTINGS).output)) };
     })
     .sort((a, b) => b.before - a.before);
 }

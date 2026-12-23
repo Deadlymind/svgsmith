@@ -1,5 +1,7 @@
 import { picture } from "@/kit/picture";
+import { settled } from "./drawing";
 import { ensureXmlns, num, parseSvg, readDimensions, serializeSvg, type ViewBox } from "./parse";
+import { comparePixels, type Pixels } from "./pixels";
 
 /**
  * The URL every preview and every rasterisation uses.
@@ -109,26 +111,19 @@ export async function canvasToBlob(canvas: HTMLCanvasElement, type: string, qual
 // ---------------------------------------------------------------------------------------------
 // Pixel difference
 
-export type Diff = {
-  /** Pixels whose colour moved noticeably, and how many there are in all. */
-  changed: number;
+export type Diff = Omit<Pixels, "marks"> & {
+  /** How many pixels there are in all. */
   pixels: number;
   /** The two pictures no longer have the same proportions. */
   ratioChanged: boolean;
-  /** The changed pixels in magenta with a rim of one pixel, so that a single one can be seen. Everything else is see-through. */
+  /** So many symbols were compared one by one, because the file shows nothing by itself. */
+  symbols: number;
   marks: ImageData;
 };
 
-/** The longer side of the pictures that are compared. */
-export const CHECK_SIDE = 960;
-const MARK = [224, 0, 176, 255];
-/**
- * How far a channel has to move, out of 255. The soft edge of a shape that shifts by a tenth of a pixel
- * changes a little everywhere, which nobody can see: a pixel on its own has to change by a third. Where all
- * its neighbours change as well a whole area has another colour, and there the smallest step counts.
- */
-const EDGE = 80;
-const AREA = 8;
+/** The longer side of the pictures that are compared. Drawings larger than this are compared at their own size, up to the second number. */
+const CHECK_SIDE = 960;
+const MOST_SIDE = 1920;
 
 async function renderForDiff(svg: string, width: number, height: number): Promise<{ data: Uint8ClampedArray; ratio: number }> {
   const prepared = prepare(svg);
@@ -142,54 +137,59 @@ async function renderForDiff(svg: string, width: number, height: number): Promis
   return { data: ctx.getImageData(0, 0, width, height).data, ratio: prepared.width / prepared.height };
 }
 
-/**
- * Renders both versions at the same size and compares them pixel by pixel. Colours are
- * compared after multiplying by alpha, so invisible pixels never count as a difference.
- */
-export async function compareSvgs(before: string, after: string): Promise<Diff> {
+async function compareAsDrawn(before: string, after: string, least: number): Promise<Diff> {
   const reference = prepare(before);
-  const scale = CHECK_SIDE / Math.max(reference.width, reference.height);
+  const longer = Math.max(reference.width, reference.height);
+  const scale = Math.min(MOST_SIDE, Math.max(least, longer)) / longer;
   const width = Math.max(8, Math.round(reference.width * scale));
   const height = Math.max(8, Math.round(reference.height * scale));
   const [a, b] = await Promise.all([renderForDiff(before, width, height), renderForDiff(after, width, height)]);
-  const moved = new Uint8Array(width * height);
-  for (let i = 0; i < a.data.length; i += 4) {
-    const aa = a.data[i + 3];
-    const ba = b.data[i + 3];
-    let delta = Math.abs(aa - ba);
-    for (let c = 0; c < 3; c++) {
-      const d = Math.abs((a.data[i + c] * aa - b.data[i + c] * ba) / 255);
-      if (d > delta) delta = d;
-    }
-    moved[i / 4] = Math.min(255, delta);
-  }
-  const marks = new ImageData(width, height);
-  let changed = 0;
-  const around = (at: number, visit: (index: number) => void) => {
-    const column = at % width;
-    const row = (at - column) / width;
-    for (let y = Math.max(0, row - 1); y <= Math.min(height - 1, row + 1); y++) {
-      for (let x = Math.max(0, column - 1); x <= Math.min(width - 1, column + 1); x++) visit(y * width + x);
-    }
-  };
-  for (let at = 0; at < moved.length; at++) {
-    if (moved[at] <= AREA) continue;
-    let whole = true;
-    if (moved[at] <= EDGE) around(at, (index) => {
-      if (moved[index] <= AREA) whole = false;
-    });
-    if (!whole) continue;
-    changed += 1;
-    around(at, (index) => marks.data.set(MARK, index * 4));
-  }
-  return { changed, pixels: width * height, ratioChanged: Math.abs(a.ratio - b.ratio) / a.ratio > 0.01, marks };
+  const { marks, ...pixels } = comparePixels(a.data, b.data, width, height);
+  return { ...pixels, pixels: width * height, ratioChanged: Math.abs(a.ratio - b.ratio) / a.ratio > 0.01, symbols: 0, marks: new ImageData(marks, width, height) };
 }
 
-/** "same": nobody can see a difference. "traces": a few pixels along the edges. "different": worth a look. */
-export function verdictOf({ changed, pixels, ratioChanged }: Omit<Diff, "marks">): "same" | "traces" | "different" {
-  if (ratioChanged || changed / pixels >= 0.002) return "different";
-  return changed ? "traces" : "same";
+/** A sprite sheet with all its symbols in rows, since it shows none of them by itself. */
+function laidOut(svg: string): { svg: string; names: string[] } | null {
+  const parsed = parseSvg(ensureXmlns(svg));
+  if (!parsed.ok) return null;
+  const { doc, root } = parsed;
+  const names = [...root.querySelectorAll("symbol[id]")].map(({ id }) => id);
+  if (!names.length) return null;
+  const side = Math.ceil(Math.sqrt(names.length));
+  for (const name of ["style", "class", "display", "visibility", "opacity", "hidden", "preserveAspectRatio"]) root.removeAttribute(name);
+  for (const [name, value] of Object.entries({ width: side * 100, height: side * 100, viewBox: `0 0 ${side * 100} ${side * 100}` })) root.setAttribute(name, String(value));
+  names.forEach((name, index) => {
+    const use = doc.createElementNS(root.namespaceURI, "use");
+    for (const [key, value] of Object.entries({ href: `#${name}`, x: (index % side) * 100 + 5, y: Math.floor(index / side) * 100 + 5, width: 90, height: 90 })) use.setAttribute(key, String(value));
+    root.append(use);
+  });
+  return { svg: serializeSvg(doc), names };
 }
+
+/** Renders both versions at the same size and compares them pixel by pixel. */
+export async function compareSvgs(before: string, after: string, least = CHECK_SIDE): Promise<Diff> {
+  const diff = await compareAsDrawn(before, after, least);
+  const [one, two] = diff.blank ? [laidOut(before), laidOut(after)] : [null, null];
+  if (!one) return diff;
+  const gone = !two || one.names.some((name) => !two.names.includes(name));
+  const sheet = gone ? null : await compareAsDrawn(one.svg, two.svg, least);
+  if (sheet?.blank) return diff;
+  // The marks would lie on a board that shows none of the symbols.
+  return { ...diff, blank: false, patch: gone || Boolean(sheet?.patch), changed: sheet?.changed ?? 0, pixels: sheet?.pixels ?? diff.pixels, symbols: one.names.length };
+}
+
+/** Everything but the pixels themselves: hundreds of pictures would fill the memory. */
+export type Judged = Omit<Diff, "marks">;
+export type Verdict = "same" | "traces" | "different" | "blank";
+
+/** "same": nobody can see a difference. "traces": a few pixels along the edges. "different": worth a look. "blank": there is nothing to look at. */
+export function verdictOf({ changed, pixels, patch, blank, ratioChanged }: Pick<Diff, "changed" | "pixels" | "patch" | "blank" | "ratioChanged">): Verdict {
+  if (ratioChanged || patch || changed / pixels >= 0.002) return "different";
+  return blank ? "blank" : changed ? "traces" : "same";
+}
+
+/** Nothing that anybody could see. */
+export const looksSame = (diff: Judged): boolean => ["same", "blank"].includes(verdictOf(diff));
 
 // ---------------------------------------------------------------------------------------------
 // Content bounds
@@ -245,7 +245,8 @@ async function scanBounds(svg: string, area: ViewBox, side: number): Promise<{ b
  * that are not transparent, so the untrusted markup never has to be attached to the page.
  * Content up to one viewBox-width outside the current viewBox is found too.
  */
-export async function contentBounds(svg: string): Promise<ViewBox> {
+export async function contentBounds(source: string): Promise<ViewBox> {
+  const svg = settled(source);
   const parsed = parseSvg(ensureXmlns(svg));
   if (!parsed.ok) throw new Error(parsed.message);
   const { box } = readDimensions(parsed.root);

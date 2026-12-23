@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { optimize } from "svgo";
 import { describe, expect, it } from "vitest";
-import { bytesOf, hintsOf, run } from "./optimize";
+import { bytesOf, run } from "./optimize";
 import { DEFAULT_SETTINGS, PLUGINS, PRESETS, type Settings } from "./plugins";
+import { traitsOf } from "./traits";
 
 const samples = ["rhinoceros", "forge-at-night"].map((name) => readFileSync(`public/samples/${name}.svg`, "utf8"));
 const balanced = (change: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETTINGS, ...change });
@@ -47,7 +48,7 @@ describe("the steps of a run", () => {
 describe("what a file tells about itself", () => {
   it("finds drawing programs SVGO does not know", () => {
     const source = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:own="https://draw.example/7" xmlns:xlink="http://www.w3.org/1999/xlink" own:zoom="3"><own:view/><path d="M1 1h7"/></svg>';
-    expect(hintsOf(source).editors).toEqual(["https://draw.example/7"]);
+    expect(traitsOf(source).editors).toEqual(["https://draw.example/7"]);
     expect(run(optimize, source, balanced()).output).toBe('<svg xmlns="http://www.w3.org/2000/svg"><path d="M1 1h7"/></svg>');
     // The switch that is meant for it keeps it as well.
     expect(run(optimize, source, balanced({ plugins: { ...DEFAULT_SETTINGS.plugins, removeEditorsNSData: false } })).output).toContain("own:view");
@@ -68,8 +69,8 @@ describe("what a file tells about itself", () => {
     const { output, left } = run(optimize, source, balanced());
     expect(output).toContain("rect{fill:red}ellipse{fill:#00f}");
     expect([output.match(/<rect/g)?.length, output.match(/<ellipse/g)?.length]).toEqual([2, 2]);
-    expect(left).toEqual(["convertShapeToPath", "convertEllipseToCircle"]);
-    expect(run(optimize, source.replace("rect{", ".rect{").replace("ellipse{", "g,.path{"), balanced()).left).toEqual([]);
+    expect(left).toEqual([["convertShapeToPath", "rules"], ["convertEllipseToCircle", "rules"]]);
+    expect(run(optimize, source.replace("rect{", ".rect{").replace("ellipse{", ".g,.path{"), balanced()).left).toEqual([]);
   });
 
   it("does not stop an animation", () => {

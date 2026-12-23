@@ -782,6 +782,23 @@ button.verdict {
 .canvas:not([data-backdrop="grid"]) .film::before {
   display: none;
 }
+/* A dark drawing on the dark board, or a light one on the light board, could hardly be seen: the film turns the other way. */
+.dark .canvas[data-backdrop="grid"][data-ink="dark"] {
+  --ink: #10302c;
+  --sheet: #fbfdfc;
+  --hot: #d9480f;
+  --guide: #0b7a75;
+  --mark: #c0009a;
+  background: #dce9e6;
+}
+:root:not(.dark) .canvas[data-backdrop="grid"][data-ink="light"] {
+  --ink: #ddf0ec;
+  --sheet: #17322f;
+  --hot: #ff8a4c;
+  --guide: #4fc0b5;
+  --mark: #ff6ae0;
+  background: #0f2422;
+}
 .canvas[data-backdrop="checker"] {
   background: conic-gradient(#c9d3d1 25%, #ffffff 0 50%, #c9d3d1 0 75%, #ffffff 0) 0 0 / 20px 20px;
 }
@@ -1142,6 +1159,14 @@ button.verdict {
   background:
     linear-gradient(var(--guide), var(--guide)) 0 14px / 100% 1px no-repeat,
     linear-gradient(var(--guide), var(--guide)) 0 calc(100% - 14px) / 100% 1px no-repeat;
+}
+.dark .family-picture[data-ink="dark"] {
+  --guide: #0b7a75;
+  background-color: #dce9e6;
+}
+:root:not(.dark) .family-picture[data-ink="light"] {
+  --guide: #4fc0b5;
+  background-color: #0f2422;
 }
 .family-picture img {
   width: 96px;

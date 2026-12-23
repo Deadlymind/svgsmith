@@ -2,18 +2,26 @@
 import { useEffect, useState } from "react";
 import { compareSvgs, type Diff } from "@/lib/svg/raster";
 
-type Entry = { before: string; after: string; diff: Promise<Diff | null> };
+type Entry = { before: string; after: string; diff: Promise<Diff | null>; pixels: number };
 const known: Entry[] = [];
-/** One entry holds a picture of 960 pixels: more of them would fill the memory of a phone. */
+/** One entry holds a picture of 960 pixels or more: too many of them would fill the memory of a phone. */
 const room = 10;
+const mostPixels = 12_000_000;
 
 /** Null when the browser cannot draw one of the two. The last results are kept, since sliders go back and forth. */
 export function difference(before: string, after: string): Promise<Diff | null> {
   const found = known.find((entry) => entry.after === after && entry.before === before);
   if (found) return found.diff;
   const diff = compareSvgs(before, after).catch(() => null);
-  known.unshift({ before, after, diff });
+  const entry: Entry = { before, after, diff, pixels: 0 };
+  known.unshift(entry);
   known.length = Math.min(known.length, room);
+  void diff.then((made) => {
+    entry.pixels = made ? made.marks.width * made.marks.height : 0;
+    let sum = 0;
+    const full = known.findIndex(({ pixels }, index) => (sum += pixels) > mostPixels && index > 0);
+    if (full > 0) known.length = full;
+  });
   return diff;
 }
 

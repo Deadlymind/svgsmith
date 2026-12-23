@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { boundsOf, type Drawing, pointsOf, readDrawing, removeShape, snapBox, toShape, writeShape } from "./drawing";
+import { boundsOf, cubicsOf, type Drawing, outlineBox, pointsOf, readDrawing, removeShape, snapBox, toShape, writeShape } from "./drawing";
 import { moveNode, outlines, removeNode } from "./path";
 
 const read = (body: string, root = 'viewBox="0 0 24 24"'): Drawing => {
@@ -25,16 +25,41 @@ describe("snapBox", () => {
 
 describe("readDrawing", () => {
   it("finds what is drawn and leaves out what is only defined", () => {
-    const drawing = read('<defs><path id="a" d="M0 0h1"/></defs><clipPath id="c"><rect width="1" height="1"/></clipPath><g display="none"><path d="M0 0h1"/></g><path d="M0 0h1"/><text>Hi</text><circle r="2"/><rect width="0" height="4"/><rect width="50%" height="4"/>');
+    const drawing = read('<defs><path id="a" d="M0 0h1"/></defs><clipPath id="c"><rect width="1" height="1"/></clipPath><g display="none"><path d="M0 0h1"/></g><path d="M0 0h1"/><text>Hi</text><circle r="2"/><rect width="0" height="4"/>');
     expect(drawing.shapes.map((shape) => shape.kind)).toEqual(["path", "circle"]);
-    expect(drawing.skipped).toBe(2);
+    expect(drawing.foreign).toBe(1);
   });
 
   it("follows transformations through groups and nested drawings", () => {
     expect(corner(read('<g transform="translate(5 5)"><g transform="scale(2)"><path d="M1 1h1"/></g></g>'))).toEqual([7, 7]);
     expect(corner(read('<svg x="2" y="2" width="10" height="20" viewBox="0 0 5 5"><path d="M0 0h1"/></svg>'))).toEqual([2, 7]);
     const strange = read('<g style="transform: rotate(3deg)"><path d="M0 0h1"/></g>');
-    expect([strange.shapes.length, strange.skipped]).toEqual([0, 1]);
+    expect([strange.shapes.length, strange.placed]).toEqual([0, 1]);
+  });
+
+  it("reads percentages as parts of the drawing around them", () => {
+    const drawing = read('<rect x="50%" width="25%" height="100%"/><circle cx="50%" cy="25%" r="10%"/><svg x="4" width="50%" height="8" viewBox="0 0 2 2"><path d="M0 0h1"/><rect width="50%" height="50%"/></svg>', 'viewBox="0 0 30 40"');
+    const boxes = drawing.shapes.map((shape) => outlineBox(cubicsOf(shape)));
+    expect(boxes[0]).toEqual({ x: 15, y: 0, width: 7.5, height: 40 });
+    // A radius is a part of the diagonal over the root of two: 50 / 1.4142 = 35.355.
+    expect(boxes[1]?.x).toBeCloseTo(15 - 3.5355, 3);
+    expect(boxes[1]?.y).toBeCloseTo(10 - 3.5355, 3);
+    // Two units on 15 by 8: four times as large, with 3.5 to spare on the left.
+    expect(boxes[2]).toEqual({ x: 7.5, y: 0, width: 4, height: 0 });
+    expect(boxes[3]).toEqual({ x: 7.5, y: 0, width: 4, height: 4 });
+  });
+
+  it("takes the version that browsers show out of Illustrator's <switch>", () => {
+    const drawing = read('<switch><foreignObject requiredExtensions="http://ns.adobe.com/AdobeIllustrator/10.0/" width="1" height="1"/><i:x xmlns:i="i"/><g><path d="M1 2h1"/></g><g><circle r="2"/></g></switch>');
+    expect(drawing.shapes.map((shape) => shape.kind)).toEqual(["path"]);
+    expect(drawing.foreign).toBe(0);
+    // Which of two languages is shown depends on the reader.
+    expect(read('<switch><path systemLanguage="de" d="M0 0h1"/><path d="M0 0h1"/></switch>')).toMatchObject({ shapes: [], foreign: 1 });
+  });
+
+  it("measures a stroke that does not scale in pixels", () => {
+    const drawing = read('<path transform="scale(9)" stroke="red" stroke-width="2" vector-effect="non-scaling-stroke" d="M0 0h1"/>', 'viewBox="0 0 100 100" width="50"');
+    expect(drawing.shapes[0].strokeWidth).toBe(4);
   });
 
   it("knows inherited paint and how thick a stroke ends up", () => {
@@ -88,7 +113,7 @@ describe("writeShape", () => {
 
   it("does not touch what CSS puts somewhere else", () => {
     const drawing = read('<style>.a{transform:rotate(45deg)}.b{r:4px}</style><path class="a" d="M0 0h9"/><circle class="b" r="2"/><path transform="rotate(9)" transform-origin="12 12" d="M0 0h9"/><path d="M1 1h2"/>');
-    expect([drawing.shapes.length, drawing.skipped]).toEqual([1, 3]);
+    expect([drawing.shapes.length, drawing.placed]).toEqual([1, 3]);
   });
 
   it("removes a whole element with its line", () => {
@@ -109,6 +134,7 @@ describe("boundsOf", () => {
   it("leaves to the browser what only a browser can measure", () => {
     expect(boundsOf(read('<path d="M0 0h1v1z"/><text>Hi</text>'))).toBeNull();
     expect(boundsOf(read('<path filter="url(#a)" d="M0 0h1v1z"/>'))).toBeNull();
+    expect(boundsOf(read('<path marker-end="url(#a)" d="M0 0h1v1z"/>'))).toBeNull();
     expect(boundsOf(read('<path fill="none" d="M0 0h1v1z"/>'))).toBeNull();
   });
 

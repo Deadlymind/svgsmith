@@ -19,8 +19,8 @@ describe("toSprite", () => {
     const { svg } = toSprite([{ name: "x.svg", svg: icon(body) }, { name: "x.svg", svg: icon(body) }], options);
     expect(svg).toContain('<symbol id="x" ');
     expect(svg).toContain('<symbol id="x-2" ');
-    expect(svg).toContain('.x-2-a{fill:url(#x-2-g)}#x-2-g,.x-2-b:hover{color:red}');
-    expect(svg).toContain('<path class="x-a other" fill="url(#x-g)" d="M1 1h2"/><use href="#x-g"/>');
+    expect(svg).toContain('.x-2--a{fill:url(#x-2--g)}#x-2--g,.x-2--b:hover{color:red}');
+    expect(svg).toContain('<path class="x--a other" fill="url(#x--g)" d="M1 1h2"/><use href="#x--g"/>');
     expect(new Set([...svg.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)).size).toBe(4);
   });
 
@@ -28,23 +28,57 @@ describe("toSprite", () => {
     const file = [{ name: "a.svg", svg: icon('<path fill="#f00" stroke="none" d="M1 1h2"/>') }];
     expect(toSprite(file, options).svg).toContain('fill="#f00"');
     expect(toSprite(file, { ...options, currentColor: true }).svg).toContain('fill="currentColor" stroke="none"');
-    const styled = [{ name: "a.svg", svg: icon('<style>.a{fill:none;stroke:#f00!important}</style><path class="a" style="stop-color:#f00;fill:#0f0" d="M1 1h2"/><mask id="m"><path fill="#fff" d="M0 0h9"/></mask>') }];
-    const { svg } = toSprite(styled, { ...options, currentColor: true });
-    expect(svg).toContain(".a-a{fill:none;stroke:currentColor!important}");
-    expect(svg).toContain('style="stop-color:#f00;fill:currentColor"');
-    expect(svg).toContain('<mask id="a-m"><path fill="#fff"');
+    const styled = [{ name: "a.svg", svg: icon('<style>.a{fill:none;stroke:#f00!important}</style><path class="a" style="stop-color:#0f0;fill:#ff0000" d="M1 1h2"/><mask id="m"><path fill="#fff" d="M0 0h9"/></mask>') }];
+    const { svg, colourful } = toSprite(styled, { ...options, currentColor: true });
+    expect(svg).toContain(".a--a{fill:none;stroke:currentColor!important}");
+    expect(svg).toContain('style="stop-color:#0f0;fill:currentColor"');
+    expect(svg).toContain('<mask fill="#000" id="a--m"><path fill="#fff"');
+    expect(colourful).toEqual([]);
   });
 
   it("keeps rules for the names of elements inside their own symbol", () => {
     const { svg } = toSprite([{ name: "x.svg", svg: icon('<style>path, g > circle{fill:red}svg{color:red}.b path{fill:blue}@media print{path{fill:none}}@keyframes k{from{r:1}50%{r:2}}</style><path d="M1 1h2"/>') }], options);
-    expect(svg).toContain("<style>#x path, #x g > circle{fill:red}#x{color:red}.x-b path{fill:blue}@media print{#x path{fill:none}}@keyframes k{from{r:1}50%{r:2}}</style>");
+    // ":where" adds no weight. With "#x path" the rule would suddenly beat a class.
+    expect(svg).toContain("<style>:where(#x) path,:where(#x) g > circle{fill:red}symbol:where(#x){color:red}.x--b path{fill:blue}@media print{:where(#x) path{fill:none}}@keyframes x--k{from{r:1}50%{r:2}}</style>");
+  });
+
+  it("makes an icon that says nothing about its colour follow the text, and leaves several colours alone", () => {
+    const files = [
+      { name: "plain.svg", svg: icon('<path d="M1 1h2v2z"/>') },
+      { name: "flag.svg", svg: icon('<path fill="#f00" d="M1 1h2v2z"/><path d="M4 1h2v2z"/>') },
+      { name: "glow.svg", svg: icon('<linearGradient id="g"/><path fill="url(#g)" d="M1 1h2v2z"/>') },
+    ];
+    const { symbols, colourful } = toSprite(files, { ...options, currentColor: true });
+    expect(symbols.map(({ colour }) => colour)).toEqual(["#000000", "#000000", "#000000"]);
+    expect(toSprite([{ name: "a.svg", svg: icon('<path fill="#0A0" d="M1 1h2v2z"/>') }], { ...options, currentColor: true }).symbols[0].colour).toBe("#00aa00");
+    expect(symbols[0].markup).toBe('<symbol id="plain" viewBox="0 0 24 24" fill="currentColor"><path d="M1 1h2v2z"/></symbol>');
+    expect(symbols[1].markup).toContain('<path fill="#f00" d="M1 1h2v2z"/><path d="M4 1h2v2z"/>');
+    expect(colourful).toEqual(["flag.svg", "glow.svg"]);
+  });
+
+  it("keeps what a page does with the <svg> itself", () => {
+    const [{ markup }] = toSprite([{ name: "a.svg", svg: icon('<path d="M1 1h2"/>', 'viewBox="0 0 24 24" width="48" height="48" transform="rotate(90)" style="width:3em;background:#ff0000;opacity:.5" shape-rendering="crispEdges" id="Layer_1" version="1.1"') }], options).symbols;
+    // About the middle: (12, 0) at the top comes to lie at (24, 12) on the right.
+    expect(markup).toBe('<symbol id="a" viewBox="0 0 24 24" style="background:#ff0000;opacity:.5" shape-rendering="crispEdges"><rect x="0" y="0" width="24" height="24" fill="#ff0000" stroke="none"/><g transform="matrix(0 1 -1 0 24 0)"><path d="M1 1h2"/></g></symbol>');
+  });
+
+  it("lets rules that count find the same shapes in every browser", () => {
+    // Chrome does not copy a <style> into a <use>, others do. Without the <desc> the second path would be the first or the second.
+    const [{ markup }] = toSprite([{ name: "a.svg", svg: icon("<style>path:nth-child(2){fill:red}</style><path d='M1 1h2'/>") }], options).symbols;
+    expect(markup).toBe("<style>:where(#a) path:nth-child(2){fill:red}</style><symbol id=\"a\" viewBox=\"0 0 24 24\"><desc/><path d='M1 1h2'/></symbol>");
+  });
+
+  it("never gives a name inside a symbol that of another symbol", () => {
+    const { svg } = toSprite([{ name: "a.svg", svg: icon('<path id="b" d="M1 1h2"/>') }, { name: "a-b.svg", svg: icon('<path d="M1 1h2"/>') }], options);
+    expect([...svg.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)).toEqual(["a", "a--b", "a-b"]);
   });
 
   it("draws every symbol through the <use> it tells people to write", () => {
     const sprite = toSprite([{ name: "a.svg", svg: icon('<path xlink:href="#a" d="M1 1h2"/>', 'xmlns:xlink="http://www.w3.org/1999/xlink" width="20" height="10"') }], { ...options, prefix: "tool-" });
-    const picture = symbolPicture(sprite, sprite.symbols[0], "#123456");
+    const picture = symbolPicture(sprite, sprite.symbols[0], { color: "#123456" });
     expect(readMarkup(picture)?.root.children.map((tag) => tag.name)).toEqual(["symbol", "use"]);
     expect(picture).toContain('viewBox="0 0 20 10" width="20" height="10" color="#123456"');
+    expect(symbolPicture(sprite, sprite.symbols[0])).toContain('color="#000000"');
     expect(usage(sprite.symbols[0], "file", "sprite.svg")).toContain('<use href="sprite.svg#tool-a" />');
     expect(usage(sprite.symbols[0], "page", "sprite.svg")).toContain('<use href="#tool-a" />');
     expect(readMarkup(forPage(sprite))?.root.attributes.map((one) => one.name)).toContain("aria-hidden");

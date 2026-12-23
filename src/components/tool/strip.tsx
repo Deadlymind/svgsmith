@@ -31,10 +31,17 @@ function Scales({ weight: { before, after }, busy }: { weight: Weight; busy: boo
   );
 }
 
-type Props = { desk: Desk; results: Results; weight: Weight | null; empty: boolean; actions: Actions; onOpen: () => void };
+type Props = {
+  desk: Desk;
+  results: Results;
+  weight: Weight | null;
+  /** Why there is nothing to send now. */
+  idle: string | undefined;
+  actions: Actions;
+  onOpen: () => void;
+};
 
-/** Always the same row: the file on the left, what it weighs and the ways out on the right. */
-export function Strip({ desk, results, weight, empty, actions, onOpen }: Props) {
+export function Strip({ desk, results, weight, idle, actions, onOpen }: Props) {
   const { work, item, history } = desk;
   const { items } = work;
   const set = !item && items.length > 1;
@@ -105,7 +112,7 @@ export function Strip({ desk, results, weight, empty, actions, onOpen }: Props) 
               className="icon-button"
               iconSize={19}
               iconOnly
-              disabled={empty}
+              idle={idle}
             />
             {set ? null : (
               <button type="button" className="button small strip-copy" aria-label={t("Copy SVG")} title={t("Copy SVG")} onClick={() => void actions.copySvg()}>

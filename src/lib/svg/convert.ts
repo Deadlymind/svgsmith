@@ -13,9 +13,10 @@ function toBase64(text: string): string {
  * inside url("…") or src="…" without escaping.
  */
 export function toUrlEncoded(svg: string): string {
-  // Inside <text> the space between two tags is a space between two words: keep it there.
-  const hasText = /<text[\s>]/i.test(svg);
-  let text = (hasText ? svg : svg.replace(/>\s+</g, "><")).replace(/\s+/g, " ").trim();
+  // Inside <text> the space between two tags is a space between two words. Here and there even every single blank shows.
+  const hasText = /<(?:\w+:)?text[\s>]/i.test(svg);
+  const exact = /xml:space\s*=\s*["']preserve|white-space|<foreignObject/i.test(svg);
+  let text = (exact ? svg : (hasText ? svg : svg.replace(/>\s+</g, "><")).replace(/\s+/g, " ")).trim();
   // Quotes are swapped only when none of them is part of the visible text.
   if (!text.includes("'") && !/>[^<]*"[^<]*</.test(text)) text = text.replace(/"/g, "'");
   return encodeURIComponent(text)

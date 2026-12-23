@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Golos_Text, Reddit_Mono, Tektur } from "next/font/google";
 import type { ReactNode } from "react";
 import { Shell } from "@/components/shell/shell";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { share, siteConfig } from "@/lib/site";
 import { LanguageRuntime } from "./language";
@@ -36,6 +37,9 @@ export const viewport: Viewport = {
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${text.variable} ${code.variable}`} suppressHydrationWarning>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         <Shell>{children}</Shell>

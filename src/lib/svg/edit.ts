@@ -1,4 +1,7 @@
 import { normalizeColor } from "./color";
+import { settled } from "./drawing";
+import { followText, inThePicture } from "./follow";
+import { applyChanges, inherited, localName, readMarkup } from "./markup";
 import { num, parseLength, parseSvg, readDimensions, serializeSvg, SVG_NS, type ViewBox } from "./parse";
 
 /** Parses, lets `change` rewrite the document, and returns the new markup. */
@@ -17,8 +20,8 @@ function elements(doc: XMLDocument): Element[] {
 // Colours
 
 const COLOR_PROPS = ["fill", "stroke", "stop-color", "flood-color", "lighting-color", "color"];
-const COLOR_PROP_PATTERN = COLOR_PROPS.join("|");
-/** Called for every colour in the file. Return a string to replace it, or null to leave it. */
+const COLOR_PROP_PATTERN = [...COLOR_PROPS, "--[\\w-]+"].join("|");
+/** Called for every colour of the picture. Return a string to replace it, or null to leave it. */
 type ColorVisitor = (color: string, property: string) => string | null;
 
 function visitCss(css: string, pattern: RegExp, visit: ColorVisitor): string {
@@ -34,11 +37,13 @@ function visitCss(css: string, pattern: RegExp, visit: ColorVisitor): string {
   });
 }
 
-function visitColors(doc: XMLDocument, visit: ColorVisitor, skip?: (el: Element) => boolean) {
+function visitColors(source: string, doc: XMLDocument, visit: ColorVisitor) {
+  const markup = readMarkup(source);
+  const counts = markup && inThePicture(markup);
   const inAttribute = new RegExp(`(^|;)(\\s*)(${COLOR_PROP_PATTERN})(\\s*:\\s*)([^;]+)`, "gi");
   const inStylesheet = new RegExp(`([{;]\\s*)(${COLOR_PROP_PATTERN})(\\s*:\\s*)([^;}]+)`, "gi");
-  for (const el of elements(doc)) {
-    if (skip?.(el)) continue;
+  for (const [index, el] of elements(doc).entries()) {
+    if (counts && !counts.has(index)) continue;
     for (const property of COLOR_PROPS) {
       const value = el.getAttribute(property);
       if (value === null) continue;
@@ -68,12 +73,12 @@ function visitColors(doc: XMLDocument, visit: ColorVisitor, skip?: (el: Element)
 
 export type ColorUse = { color: string; count: number; properties: string[] };
 
-/** Every distinct colour the file sets, most used first. */
+/** Every distinct colour the picture is painted with, most used first. */
 export function listColors(source: string): ColorUse[] {
   const parsed = parseSvg(source);
   if (!parsed.ok) return [];
   const found = new Map<string, { count: number; properties: Set<string> }>();
-  visitColors(parsed.doc, (color, property) => {
+  visitColors(source, parsed.doc, (color, property) => {
     const entry = found.get(color) ?? { count: 0, properties: new Set<string>() };
     entry.count += 1;
     entry.properties.add(property);
@@ -86,29 +91,14 @@ export function listColors(source: string): ColorUse[] {
 }
 
 export function replaceColor(source: string, from: string, to: string): string {
-  return rewrite(source, (doc) => visitColors(doc, (color) => (color === from ? to : null)));
+  return rewrite(source, (doc) => visitColors(source, doc, (color) => (color === from ? to : null)));
 }
 
-/**
- * Makes the artwork take the colour of the surrounding text: every fill and stroke that sets a
- * colour becomes currentColor. Shapes that relied on the default black fill are covered by
- * putting fill="currentColor" on the root.
- */
-export function toCurrentColor(source: string): { svg: string; count: number } {
-  let count = 0;
-  const svg = rewrite(source, (doc, root) => {
-    visitColors(doc, (_color, property) => {
-      if (property !== "fill" && property !== "stroke") return null;
-      count += 1;
-      return "currentColor";
-    }, (el) => el.closest("mask") !== null); // a mask's white is luminance, not a colour to theme
-    const rootStyle = root.getAttribute("style") ?? "";
-    if (!root.hasAttribute("fill") && !/(^|;)\s*fill\s*:/i.test(rootStyle)) {
-      root.setAttribute("fill", "currentColor");
-      count += 1;
-    }
-  });
-  return { svg, count };
+/** Every fill and stroke that sets a colour becomes currentColor, and shapes that say nothing follow the root. */
+export function toCurrentColor(source: string): string {
+  const markup = readMarkup(source);
+  if (!markup) throw new Error("Fix the markup first: it is not valid SVG.");
+  return applyChanges(source, followText(markup));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -152,11 +142,11 @@ export function getViewBox(source: string): ViewBox | null {
 }
 
 export function setViewBox(source: string, box: ViewBox): string {
-  return rewrite(source, (_doc, root) => applyViewBox(root, box));
+  return rewrite(settled(source), (_doc, root) => applyViewBox(root, box));
 }
 
 export function padViewBox(source: string, padding: number): string {
-  return rewrite(source, (_doc, root) => {
+  return rewrite(settled(source), (_doc, root) => {
     const box = ensureViewBox(root);
     applyViewBox(root, { x: box.x - padding, y: box.y - padding, width: box.width + padding * 2, height: box.height + padding * 2 });
   });
@@ -171,7 +161,7 @@ export type Turn = "flip-h" | "flip-v" | "rotate-cw" | "rotate-ccw" | "rotate-18
 const NOT_DRAWN = new Set(["title", "desc", "metadata", "style", "defs", "script"]);
 
 export function transformSvg(source: string, turn: Turn): string {
-  return rewrite(source, (doc, root) => {
+  return rewrite(settled(source), (doc, root) => {
     const { x, y, width: w, height: h } = ensureViewBox(root);
     let matrix: number[];
     let quarter = false;
@@ -223,6 +213,8 @@ function scaleWidth(value: string, change: (width: number) => number): string | 
   return `${num(next)}${match[2]}`;
 }
 
+const DRAWN = /^(?:path|rect|circle|ellipse|line|polyline|polygon|text|tspan|use)$/;
+
 /**
  * Changes every stroke-width in the file: in attributes, in style attributes and in <style>
  * rules. Strokes that use the default width of 1 are handled by setting the width on the root.
@@ -231,6 +223,7 @@ function scaleWidth(value: string, change: (width: number) => number): string | 
 export function changeStrokeWidth(source: string, mode: "multiply" | "set", amount: number): { svg: string; count: number } {
   if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter a stroke width of zero or more.");
   const change = (width: number) => (mode === "multiply" ? width * amount : amount);
+  const markup = readMarkup(source);
   let count = 0;
   const svg = rewrite(source, (doc, root) => {
     let hasStroke = false;
@@ -268,7 +261,7 @@ export function changeStrokeWidth(source: string, mode: "multiply" | "set", amou
     if (count === 0 && !hasStroke) throw new Error("This SVG has no strokes to change.");
     // Strokes without a width of their own use the default of 1; a width on the root is inherited by all of
     // them. This also holds when other strokes do have a width: they used to be the only ones changed.
-    if (hasStroke && !root.hasAttribute("stroke-width") && !/(^|;)\s*stroke-width\s*:/i.test(root.getAttribute("style") ?? "")) {
+    if (hasStroke && (!markup || markup.tags.some((tag) => DRAWN.test(localName(tag)) && (inherited(tag, "stroke") ?? "none") !== "none" && inherited(tag, "stroke-width") === null))) {
       root.setAttribute("stroke-width", num(change(1)));
       count += 1;
     }

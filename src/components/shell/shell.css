@@ -121,7 +121,8 @@ html:not(.dark) .theme-sun,
   .top {
     gap: 8px;
   }
-  .top-pages {
+  .top-pages,
+  .top .ld-design {
     display: none;
   }
   .top .top-more {

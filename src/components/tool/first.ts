@@ -4,9 +4,10 @@ import path from "node:path";
 import { optimize } from "svgo/browser";
 import type { Result } from "@/lib/svg/engine";
 import { readDrawing } from "@/lib/svg/drawing";
-import { bytesOf, measure, run } from "@/lib/svg/optimize";
+import { bytesOf, run } from "@/lib/svg/optimize";
 import { DEFAULT_SETTINGS } from "@/lib/svg/plugins";
 import { EMPTY_REPORT } from "@/lib/svg/sanitize";
+import { measure } from "@/lib/svg/weigh";
 
 export type First = {
   name: string;
@@ -15,7 +16,7 @@ export type First = {
   bytes: number[];
 };
 
-export function firstDrawing(finest: number): First {
+export async function firstDrawing(finest: number): Promise<First> {
   const source = readFileSync(path.join(process.cwd(), "public", "samples", "rhinoceros.svg"), "utf8");
   const drawing = readDrawing(source);
   if (!drawing) throw new Error("The first drawing cannot be read.");
@@ -28,8 +29,8 @@ export function firstDrawing(finest: number): First {
       status: "ok",
       source,
       removed: EMPTY_REPORT,
-      before: measure(source),
-      after: measure(made.output),
+      before: await measure(source),
+      after: await measure(made.output),
       dimensions: { ...size, viewBox: box, box, hasWidth: true, hasHeight: true },
     },
     bytes: Array.from({ length: finest + 1 }, (_, precision) => bytesOf(run(optimize, source, { ...DEFAULT_SETTINGS, precision }).output)),

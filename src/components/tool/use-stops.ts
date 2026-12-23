@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { difference } from "@/components/parts/use-difference";
 import { inBackground } from "@/lib/svg/background";
-import type { Settings } from "@/lib/svg/plugins";
+import { PLUGIN_BY_ID, type Settings } from "@/lib/svg/plugins";
+import { looksSame, verdictOf } from "@/lib/svg/raster";
 
 /** The finest number of decimals that can be set. */
 export const FINEST = 8;
@@ -39,7 +40,7 @@ export function useStops(source: string | null, settings: Settings, on: boolean,
         if (outcome?.status !== "ok") continue;
         const diff = await difference(source, outcome.output);
         if (!live) return;
-        stops[stop] = { bytes: outcome.after.raw, changed: diff ? diff.changed > 0 : undefined };
+        stops[stop] = { bytes: outcome.after.raw, changed: diff ? !looksSame(diff) : undefined };
         setFound({ source, key, stops: [...stops] });
         await new Promise((next) => setTimeout(next, 30));
       }
@@ -71,12 +72,48 @@ export async function findLightest(sources: readonly string[], settings: Setting
       if (outcome?.status !== "ok") continue;
       const diff = await difference(source, outcome.output);
       if (!wanted()) return null;
-      if (!diff || diff.changed > 0 || diff.ratioChanged) {
+      if (!diff || !looksSame(diff)) {
         same = false;
         break;
       }
     }
     if (same) return precision;
+  }
+  return null;
+}
+
+export type Cause = { precision: number } | { step: string };
+
+/**
+ * What makes the result of a file look different: too few decimals, or a step that did something to it. Null when
+ * nothing of that does it alone, undefined when the search was called off. `tell` hears what is being tried.
+ */
+export async function findCause(source: string, settings: Settings, steps: readonly string[], wanted: () => boolean, tell: (tried: Cause) => void): Promise<Cause | null | undefined> {
+  const alike = async (changed: Settings): Promise<boolean | undefined> => {
+    const outcome = await inBackground(source, changed, wanted);
+    if (!wanted()) return undefined;
+    const diff = outcome?.status === "ok" ? await difference(source, outcome.output) : null;
+    return wanted() ? Boolean(diff && verdictOf(diff) !== "different") : undefined;
+  };
+  tell({ precision: FINEST });
+  const fine = settings.precision < FINEST ? await alike({ ...settings, precision: FINEST }) : false;
+  if (fine === undefined) return undefined;
+  if (fine) {
+    for (let precision = settings.precision + 1; precision < FINEST; precision += 1) {
+      tell({ precision });
+      const enough = await alike({ ...settings, precision });
+      if (enough === undefined) return undefined;
+      if (enough) return { precision };
+    }
+    return { precision: FINEST };
+  }
+  // Those that rebuild the drawing are the likely ones.
+  const daring = (id: string) => (PLUGIN_BY_ID.get(id)?.group === "aggressive" ? 0 : 1);
+  for (const step of steps.filter((id) => settings.plugins[id]).sort((a, b) => daring(a) - daring(b))) {
+    tell({ step });
+    const without = await alike({ ...settings, plugins: { ...settings.plugins, [step]: false } });
+    if (without === undefined) return undefined;
+    if (without) return { step };
   }
   return null;
 }

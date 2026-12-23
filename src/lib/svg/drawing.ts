@@ -2,11 +2,12 @@
  * The shapes of a file as something to take hold of: their points and handles in the coordinates of the
  * drawing, and a way to write a change back that leaves the rest of the text alone.
  */
+import { normalizeColor } from "./color";
 import { lookOf } from "./css";
 import { applyChanges, attribute, type Change, changeAttribute, closing, declared, inherited, localName, type Markup, property, readMarkup, type Tag } from "./markup";
 import { apply, IDENTITY, invert, type Matrix, multiply, parseTransform, type Point, scaleOf } from "./matrix";
 import { num, parseLength, parseViewBox, type ViewBox } from "./parse";
-import { decimalsOf, type Outline, outlines, parsePath, printPath, type Segment, toCubics } from "./path";
+import { decimalsOf, type Outline, outlines, parsePath, printPath, type Segment, toCubics, turningPoints } from "./path";
 
 export type ShapeKind = "path" | "line" | "polyline" | "polygon" | "rect" | "circle" | "ellipse";
 
@@ -26,7 +27,18 @@ export type DrawnShape = {
   evenOdd: boolean;
 };
 
-export type Drawing = {
+/** What is drawn inside of an element. */
+export type Drawn = {
+  shapes: DrawnShape[];
+  /** How many elements draw something without outlines: text, pictures, repeated symbols. */
+  foreign: number;
+  /** How many are placed by styles, or in another way this app does not follow. */
+  placed: number;
+  /** Something changes how the shapes look: masks, clipping, filters, arrowheads. */
+  effects: boolean;
+};
+
+export type Drawing = Drawn & {
   markup: Markup;
   /** The viewBox, or the area that width and height describe without one. */
   box: ViewBox;
@@ -34,20 +46,18 @@ export type Drawing = {
   area: ViewBox;
   /** Its size in pixels when nothing else sizes it. */
   size: { width: number; height: number };
-  shapes: DrawnShape[];
-  /** Elements that draw something this app cannot take apart: text, pictures, repeated symbols, odd transformations. */
-  skipped: number;
-  /** Something changes how the shapes look: masks, clipping, filters. */
-  effects: boolean;
 };
 
 const SHAPES = new Set<string>(["path", "line", "polyline", "polygon", "rect", "circle", "ellipse"]);
 /** What stands in here is drawn somewhere else, if at all. */
 const ASIDE = new Set(["defs", "clipPath", "mask", "pattern", "marker", "symbol", "linearGradient", "radialGradient", "filter", "metadata", "title", "desc", "style", "script"]);
-const OPAQUE = new Set(["text", "image", "use", "foreignObject", "switch"]);
+const OPAQUE = new Set(["text", "image", "use", "foreignObject"]);
 
 /** Attributes that say where a basic shape stands. */
 const GEOMETRY = ["x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "x1", "y1", "x2", "y2", "points", "pathLength"];
+
+/** What makes a shape look like more than its fill and its stroke. */
+const EFFECTS = ["mask", "clip-path", "filter", "marker-start", "marker-mid", "marker-end", "marker"];
 
 /** Ways of CSS to put an element somewhere else, each with rules of its own. Better not to touch these than to be wrong about them. */
 const MOVES = ["transform", "translate", "rotate", "scale", "offset-path", "d"];
@@ -55,20 +65,38 @@ const byCss = (tag: Tag, names: readonly string[]): boolean => names.some((name)
 /** Turning around another point than the corner of the drawing is something this app does not follow. */
 const turnsAround = (tag: Tag): boolean => attribute(tag, "transform") !== null && property(tag, "transform-origin") !== null;
 
-const number = (tag: Tag, name: string, fallback = 0): number | null => {
-  const value = attribute(tag, name)?.trim();
-  if (!value) return fallback;
+type Room = { width: number; height: number };
+
+/** What a percentage is a part of: the inside of the nearest <svg> around. */
+function roomAround(tag: Tag): Room {
+  let svg = tag.parent;
+  while (svg && localName(svg) !== "svg") svg = svg.parent;
+  if (!svg?.parent) return svg ? frameOf(svg).box : { width: 300, height: 150 };
+  return parseViewBox(attribute(svg, "viewBox")) ?? { width: number(svg, "width", null) ?? roomAround(svg).width, height: number(svg, "height", null) ?? roomAround(svg).height };
+}
+
+/** A length in the units of the drawing. Null when it cannot be read. */
+export function lengthOf(tag: Tag, name: string, value: string): number | null {
   const plain = Number(value);
   if (Number.isFinite(plain)) return plain;
+  if (/^[+-]?[\d.]+%$/.test(value)) {
+    const { width, height } = roomAround(tag);
+    return (Number.parseFloat(value) / 100) * (/^(?:[cf]?x[12]?|rx|width)$/.test(name) ? width : /^(?:[cf]?y[12]?|ry|height)$/.test(name) ? height : Math.hypot(width, height) / Math.SQRT2);
+  }
   const length = parseLength(value.replace(/^-/, ""));
   return length === null ? null : value.startsWith("-") ? -length : length;
+}
+
+const number = (tag: Tag, name: string, fallback: number | null = 0): number | null => {
+  const value = attribute(tag, name)?.trim();
+  return value ? lengthOf(tag, name, value) : fallback;
 };
 
 /** Four curves this long make a circle that is off by less than three in ten thousand. */
 const ROUND = 0.5522847498;
 const n = (value: number) => num(value, 6);
 
-/** The path data that draws the same as a basic shape. Null when the element draws nothing or uses percentages. */
+/** The path data that draws the same as a basic shape. Null when the element draws nothing. */
 function pathOf(tag: Tag, kind: ShapeKind): string | null {
   if (kind === "path") return attribute(tag, "d");
   if (kind === "line") {
@@ -114,11 +142,19 @@ function pathOf(tag: Tag, kind: ShapeKind): string | null {
   ].join("");
 }
 
+/** The area a nested <svg> takes up, in the coordinates around it. */
+export function windowOf(tag: Tag): ViewBox | null {
+  const room = roomAround(tag);
+  const [x, y, width, height] = [number(tag, "x"), number(tag, "y"), number(tag, "width", room.width), number(tag, "height", room.height)];
+  return x === null || y === null || width === null || height === null ? null : { x, y, width, height };
+}
+
 /** How the contents of an <svg> are placed: its viewBox fitted into the area it takes up. */
-function viewport(tag: Tag, box: ViewBox): Matrix | null {
+function viewport(tag: Tag): Matrix | null {
   const own = parseViewBox(attribute(tag, "viewBox"));
-  const [x, y, width, height] = [number(tag, "x"), number(tag, "y"), number(tag, "width", box.width), number(tag, "height", box.height)];
-  if (x === null || y === null || width === null || height === null) return null;
+  const area = windowOf(tag);
+  if (!area) return null;
+  const { x, y, width, height } = area;
   if (!own) return [1, 0, 0, 1, x, y];
   const [sx, sy] = [width / own.width, height / own.height];
   const how = attribute(tag, "preserveAspectRatio")?.trim() ?? "xMidYMid meet";
@@ -148,35 +184,79 @@ function frameOf(root: Tag): Pick<Drawing, "box" | "area" | "size"> {
   return { box: own, area: { x: own.x - before("x", width - own.width), y: own.y - before("Y", height - own.height), width, height }, size };
 }
 
-/** Null when the text cannot be read at all. */
-export function readDrawing(source: string): Drawing | null {
+/** A transform on the <svg> itself moves the finished picture, in pixels and about its middle. This is the same in the units of the drawing. */
+export function rootMatrix(root: Tag): Matrix {
+  const said = attribute(root, "transform");
+  const own = said === null ? null : parseTransform(said);
+  if (!own) return IDENTITY;
+  const { area, size } = frameOf(root);
+  const [sx, sy] = [size.width / area.width, size.height / area.height];
+  const [x, y] = [area.x + area.width / 2, area.y + area.height / 2];
+  return multiply([1 / sx, 0, 0, 1 / sy, x, y], multiply(own, [sx, 0, 0, sy, -x * sx, -y * sy]));
+}
+
+/** Says something about the file and is not drawn. */
+const QUIET = new Set(["title", "desc", "metadata", "style", "defs", "script"]);
+
+/** The same drawing with nothing on its <svg> that moves it: a group inside does so. Only then a crop and a turn can be worked out. */
+export function settled(source: string): string {
   const markup = readMarkup(source);
-  if (!markup || localName(markup.root) !== "svg") return null;
-  const { box, area, size } = frameOf(markup.root);
-  const drawing: Drawing = { markup, box, area, size, shapes: [], skipped: 0, effects: false };
-  const visit = (tag: Tag, outer: Matrix) => {
+  if (!markup || attribute(markup.root, "transform") === null) return source;
+  const { root } = markup;
+  const first = root.children.find((tag) => !QUIET.has(localName(tag)));
+  const without = changeAttribute(root, "transform", null);
+  if (!first) return applyChanges(source, without);
+  const [name, end] = [`${root.name.slice(0, root.name.indexOf(":") + 1)}g`, closing(source, root)];
+  const matrix = rootMatrix(root).map((value) => num(value, 6)).join(" ");
+  return applyChanges(source, [...without, { from: first.start, to: first.start, text: `<${name} transform="matrix(${matrix})">` }, { from: end, to: end, text: `</${name}>` }]);
+}
+
+/** Of several versions a <switch> shows the first one that the browser understands. Null when that depends on who is looking. */
+function chosen(tag: Tag): Tag | null | undefined {
+  const own = tag.name.slice(0, tag.name.indexOf(":") + 1);
+  const first = tag.children.find((one) => one.name === own + localName(one) && attribute(one, "requiredExtensions") === null);
+  return first && attribute(first, "systemLanguage") !== null ? null : first;
+}
+
+/** What an element does to the coordinates of its contents. Null when this app does not understand it. */
+const moveOf = (tag: Tag): Matrix | null => (!tag.parent ? rootMatrix(tag) : localName(tag) === "svg" ? viewport(tag) : parseTransform(attribute(tag, "transform")));
+
+/** From the coordinates inside of an element to those of the drawing. */
+export const placeOf = (tag: Tag): Matrix => multiply(tag.parent ? placeOf(tag.parent) : IDENTITY, moveOf(tag) ?? IDENTITY);
+
+/** The colour a page paints behind the whole drawing. */
+export function groundOf(root: Tag): string | null {
+  const said = declared(attribute(root, "style"), "background-color") ?? declared(attribute(root, "style"), "background");
+  return said && normalizeColor(said) ? said : null;
+}
+
+/** Everything that is drawn inside of some elements, or by them. `uses` also follows repeated shapes; they look like their original there. */
+export function shapesIn(markup: Markup, start: readonly Tag[], around: Matrix, uses = false): Drawn {
+  const found: Drawn = { shapes: [], foreign: 0, placed: 0, effects: false };
+  // How large a pixel of the picture is in the units of the drawing. Some strokes stay as wide as that.
+  const { area, size } = frameOf(markup.root);
+  const pixel = area.width / size.width;
+  const visit = (tag: Tag, outer: Matrix, depth: number) => {
     const name = localName(tag);
     if (ASIDE.has(name) || property(tag, "display") === "none") return;
-    if (OPAQUE.has(name)) {
-      drawing.skipped += 1;
+    if (OPAQUE.has(name) && !(uses && name === "use" && depth < 9)) {
+      found.foreign += 1;
       return;
     }
-    const own = tag === markup.root ? IDENTITY : name === "svg" ? viewport(tag, box) : parseTransform(attribute(tag, "transform"));
+    const own = moveOf(tag);
     if (!own || turnsAround(tag) || byCss(tag, MOVES) || (SHAPES.has(name) && byCss(tag, GEOMETRY))) {
-      drawing.skipped += 1;
+      found.placed += 1;
       return;
     }
-    for (const effect of ["mask", "clip-path", "filter"]) if (/url\(/.test(property(tag, effect) ?? "")) drawing.effects = true;
+    for (const effect of EFFECTS) if (!/^(?:none|normal)?$/.test(property(tag, effect) ?? "")) found.effects = true;
     const matrix = multiply(outer, own);
     if (SHAPES.has(name)) {
       const kind = name as ShapeKind;
-      const d = pathOf(tag, kind);
-      const { segments } = parsePath(d ?? "");
-      if (d === null && tag.attributes.some((one) => GEOMETRY.includes(one.name) && one.value.includes("%"))) drawing.skipped += 1;
+      const { segments } = parsePath(pathOf(tag, kind) ?? "");
       if (segments.length < 2 || inherited(tag, "visibility") === "hidden") return;
       const stroke = inherited(tag, "stroke");
-      const width = parseLength(inherited(tag, "stroke-width") ?? "1") ?? 0;
-      drawing.shapes.push({
+      const width = lengthOf(tag, "stroke-width", inherited(tag, "stroke-width") ?? "1") ?? 0;
+      found.shapes.push({
         index: tag.index,
         tag,
         kind,
@@ -184,15 +264,35 @@ export function readDrawing(source: string): Drawing | null {
         matrix,
         fill: kind === "line" ? "none" : inherited(tag, "fill"),
         stroke: stroke === "none" ? null : stroke,
-        strokeWidth: stroke && stroke !== "none" ? width * (/non-scaling-stroke/.test(property(tag, "vector-effect") ?? "") ? 1 : scaleOf(matrix)) : 0,
+        strokeWidth: stroke && stroke !== "none" ? width * (/non-scaling-stroke/.test(property(tag, "vector-effect") ?? "") ? pixel : scaleOf(matrix)) : 0,
         evenOdd: inherited(tag, "fill-rule") === "evenodd",
       });
       return;
     }
-    for (const child of tag.children) visit(child, matrix);
+    if (name === "switch") {
+      const one = chosen(tag);
+      if (one) visit(one, matrix, depth);
+      else if (one === null) found.foreign += 1;
+      return;
+    }
+    if (name === "use") {
+      const id = /^\s*#(.+?)\s*$/.exec(attribute(tag, "href") ?? attribute(tag, "xlink:href") ?? "")?.[1];
+      const original = id && markup.tags.find((one) => attribute(one, "id") === id);
+      if (original && localName(original) !== "symbol") visit(original, multiply(matrix, [1, 0, 0, 1, number(tag, "x") ?? 0, number(tag, "y") ?? 0]), depth + 1);
+      else if (original) found.foreign += 1;
+      return;
+    }
+    for (const child of tag.children) visit(child, matrix, depth);
   };
-  visit(markup.root, IDENTITY);
-  return drawing;
+  for (const tag of start) visit(tag, around, 0);
+  return found;
+}
+
+/** Null when the text cannot be read at all. */
+export function readDrawing(source: string): Drawing | null {
+  const markup = readMarkup(source);
+  if (!markup || localName(markup.root) !== "svg") return null;
+  return { markup, ...frameOf(markup.root), ...shapesIn(markup, [markup.root], IDENTITY) };
 }
 
 export const shapeAt = (drawing: Drawing, index: number | null): DrawnShape | undefined => drawing.shapes.find((shape) => shape.index === index);
@@ -308,20 +408,6 @@ export function removeShape(drawing: Drawing, shape: DrawnShape): string {
 /** The outline as lines and cubic curves in the coordinates of the drawing. */
 export const cubicsOf = (shape: DrawnShape) => toCubics(shape.segments).map(({ kind, points }) => ({ kind, points: points.map((point) => apply(shape.matrix, point.x, point.y)) }));
 
-/** Where a cubic curve turns back between its ends, in one direction. */
-function turns(a: number, b: number, c: number, d: number): number[] {
-  const [p, q, r] = [d - 3 * c + 3 * b - a, 2 * (c - 2 * b + a), b - a];
-  const at = (t: number) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
-  const roots: number[] = [];
-  if (Math.abs(p) < 1e-12) {
-    if (Math.abs(q) > 1e-12) roots.push(-r / q);
-  } else {
-    const under = q * q - 4 * p * r;
-    if (under >= 0) roots.push((-q + Math.sqrt(under)) / (2 * p), (-q - Math.sqrt(under)) / (2 * p));
-  }
-  return roots.filter((t) => t > 0 && t < 1).map(at);
-}
-
 /**
  * A browser measures in pixels, and is always off by a hair. Where the shapes themselves say nearly the same,
  * their exact edge counts.
@@ -336,41 +422,55 @@ export function snapBox(measured: ViewBox, exact: ViewBox | null): ViewBox {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+/** The room an outline takes, without its stroke. Null when it has no lines. */
+export function outlineBox(curves: ReturnType<typeof toCubics>): ViewBox | null {
+  let [left, top, right, bottom] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  const add = (x: number, y: number) => {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  };
+  let pen: Point = { x: 0, y: 0 };
+  let start = pen;
+  for (const { kind, points } of curves) {
+    const end = kind === "Z" ? start : points[points.length - 1];
+    if (kind === "M") start = end;
+    if (kind === "C") {
+      const [b, c] = points;
+      for (const x of turningPoints(pen.x, b.x, c.x, end.x)) add(x, end.y);
+      for (const y of turningPoints(pen.y, b.y, c.y, end.y)) add(end.x, y);
+    }
+    // A moveto alone paints nothing.
+    if (kind !== "M") {
+      add(pen.x, pen.y);
+      add(end.x, end.y);
+    }
+    pen = end;
+  }
+  return right >= left ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+}
+
+export const wider = (box: ViewBox, by: number): ViewBox => ({ x: box.x - by, y: box.y - by, width: box.width + by * 2, height: box.height + by * 2 });
+
+function around(one: ViewBox | null, other: ViewBox): ViewBox {
+  if (!one) return other;
+  const [x, y] = [Math.min(one.x, other.x), Math.min(one.y, other.y)];
+  return { x, y, width: Math.max(one.x + one.width, other.x + other.width) - x, height: Math.max(one.y + one.height, other.y + other.height) - y };
+}
+
 /**
  * The box around everything the shapes paint, strokes included. Null when there is nothing to measure, or when
  * the file holds things only a browser can measure.
  */
 export function boundsOf(drawing: Drawing): ViewBox | null {
-  if (drawing.skipped || drawing.effects) return null;
-  let [left, top, right, bottom] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  if (drawing.foreign || drawing.placed || drawing.effects) return null;
+  let all: ViewBox | null = null;
   for (const shape of drawing.shapes) {
-    if (shape.fill === "none" && !shape.stroke) continue;
-    const half = shape.strokeWidth / 2;
-    const add = (x: number, y: number) => {
-      left = Math.min(left, x - half);
-      right = Math.max(right, x + half);
-      top = Math.min(top, y - half);
-      bottom = Math.max(bottom, y + half);
-    };
-    let pen: Point = { x: 0, y: 0 };
-    let start = pen;
-    for (const { kind, points } of cubicsOf(shape)) {
-      const end = kind === "Z" ? start : points[points.length - 1];
-      if (kind === "M") start = end;
-      if (kind === "C") {
-        const [b, c] = points;
-        for (const x of turns(pen.x, b.x, c.x, end.x)) add(x, end.y);
-        for (const y of turns(pen.y, b.y, c.y, end.y)) add(end.x, y);
-      }
-      // A moveto alone paints nothing.
-      if (kind !== "M") {
-        add(pen.x, pen.y);
-        add(end.x, end.y);
-      }
-      pen = end;
-    }
+    const box = shape.fill === "none" && !shape.stroke ? null : outlineBox(cubicsOf(shape));
+    if (box) all = around(all, wider(box, shape.strokeWidth / 2));
   }
-  return right >= left ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+  return all;
 }
 
 /** Whether something reaches over the edge of the viewBox by more than a hair, and is cut off there. */

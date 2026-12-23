@@ -12,7 +12,7 @@ import type { DrawnShape } from "@/lib/svg/drawing";
 import { type Grip, type Mark, sameGrip } from "@/lib/svg/grips";
 import type { ViewBox } from "@/lib/svg/parse";
 import { outlineOf, shapeUnder } from "@/lib/svg/pick";
-import { atRest, CHECK_SIDE, type Diff, svgDataUri, verdictOf } from "@/lib/svg/raster";
+import { atRest, type Diff, svgDataUri, verdictOf } from "@/lib/svg/raster";
 import { Canvas, type Backdrop, type Hand, type Place } from "./canvas";
 import { Inspector } from "./inspector";
 import { FINEST, type Stop } from "./use-stops";
@@ -39,7 +39,7 @@ const noMarks: Mark[] = [];
 
 type Props = {
   name: string;
-  /** Both sides of the last result that worked. */
+  /** Both sides of the last result that worked. The second is empty until there is one. */
   source: string;
   output: string;
   size: Size;
@@ -66,19 +66,24 @@ type Props = {
 };
 
 /** What the pixels say about the result, in words. A click shows them. */
-export function Verdict({ diff, onShow }: { diff: Diff | null | undefined; onShow: () => void }) {
-  if (diff === undefined) return <p className="verdict">{t("Comparing pixels…")}</p>;
+export function Verdict({ diff, waiting, onShow }: { diff: Diff | null | undefined; waiting: boolean; onShow: () => void }) {
+  if (diff === undefined) return <p className="verdict">{waiting ? t("Optimising…") : t("Comparing pixels…")}</p>;
   if (diff === null) return <p className="verdict">{t("This browser cannot draw the file, so its pixels were not compared.")}</p>;
   const verdict = verdictOf(diff);
+  if (verdict === "blank") return <p className="verdict">{t("This file shows nothing by itself, so there are no pixels to compare.")}</p>;
   const percent = amount(Math.max(0.01, (diff.changed / diff.pixels) * 100), 2);
   const words =
     verdict === "same"
-      ? t("Pixel check: looks the same as the original")
+      ? diff.symbols
+        ? plural(diff.symbols, "Pixel check: its symbol looks the same", "Pixel check: all {count} symbols look the same")
+        : t("Pixel check: looks the same as the original")
       : verdict === "traces"
         ? t("Pixel check: only edge pixels differ ({percent}%)", { percent })
         : diff.ratioChanged
           ? t("The proportions changed.")
-          : t("Looks different: {percent}% of pixels changed.", { percent });
+          : diff.symbols && !diff.changed
+            ? t("A symbol of this file is missing in the result.")
+            : t("Looks different: {percent}% of pixels changed.", { percent });
   return (
     <button type="button" className="verdict" data-verdict={verdict} onClick={onShow}>
       {verdict === "same" ? <Check size={17} aria-hidden="true" /> : verdict === "traces" ? <CircleDashed size={16} aria-hidden="true" /> : <TriangleAlert size={16} aria-hidden="true" />}
@@ -88,9 +93,9 @@ export function Verdict({ diff, onShow }: { diff: Diff | null | undefined; onSho
 }
 
 /** How many points there are and what can be done with them. A narrow board has room for the number only. */
-function PointsHint({ total, crowded }: { total: number; crowded: boolean }) {
+function PointsHint({ total, crowded, placed }: { total: number; crowded: boolean; placed: boolean }) {
   const count = { total: amount(total) };
-  if (!total) return <p className="board-hint">{t("Nothing in this file has points: text and pictures can only be edited in the code.")}</p>;
+  if (!total) return <p className="board-hint">{placed ? t("A style moves or sizes the shapes of this file. They can only be edited in the code.") : t("Nothing in this file has points: text, pictures and repeated symbols can only be edited in the code.")}</p>;
   if (crowded) return <p className="board-hint">{t("{total} points are too many to show at once. Click a shape to see its own.", count)}</p>;
   return (
     <>
@@ -108,14 +113,15 @@ const Picture = ({ svg, name }: { svg: string; name: string }) => <img src={svgD
 export function Board(props: Props) {
   const { name, source, output, size, area, points, shape, onShape, onRemoveShape, mode, onMode, view, onView, zoom, backdrop, onBackdrop, compared, precision, onPrecision, stops, notice, animated, busy } = props;
   const before = useMemo(() => <Picture svg={source} name={t("{file} before", { file: name })} />, [source, name]);
-  const after = useMemo(() => <Picture svg={output} name={t("{file} optimised", { file: name })} />, [output, name]);
-  const still = useMemo(() => (animated ? <Picture svg={atRest(output)} name={t("{file} optimised", { file: name })} /> : after), [animated, output, name, after]);
+  const made = output || source;
+  const after = useMemo(() => <Picture svg={made} name={t("{file} optimised", { file: name })} />, [made, name]);
+  const still = useMemo(() => (animated ? <Picture svg={atRest(made)} name={t("{file} optimised", { file: name })} /> : after), [animated, made, name, after]);
   const [cut, setCut] = useState(0.5);
   const [near, setNear] = useState<Grip | null>(null);
   const held = useRef<{ grip: Grip; from: Place; begun: boolean } | null>(null);
   const { seen, moving } = points;
   const marks = useGlide(mode === "points" ? points.marks : noMarks, !moving);
-  const shared = { size, area, view, onView, backdrop };
+  const shared = { size, area, view, onView, backdrop, ink: (compared.diff ?? compared.last)?.ink };
 
   const choose = (place: Place) => {
     points.hold(null);
@@ -206,7 +212,7 @@ export function Board(props: Props) {
             </label>
           ))}
         </fieldset>
-        <Verdict diff={compared.diff} onShow={() => onMode("diff")} />
+        <Verdict diff={compared.diff} waiting={!output} onShow={() => onMode("diff")} />
       </div>
       <div className="notices">{notice}</div>
       {mode === "side" ? (
@@ -278,10 +284,10 @@ export function Board(props: Props) {
           points.held || shape ? (
             <Inspector points={points} shape={shape} onRemoveShape={onRemoveShape} onClose={() => (points.held ? points.hold(null) : onShape(null))} />
           ) : (
-            <PointsHint total={total} crowded={points.crowded} />
+            <PointsHint total={total} crowded={points.crowded} placed={(points.drawing?.placed ?? 0) > 0} />
           )
-        ) : mode === "diff" ? (
-          <p className="board-hint">{t("Compared at {size} pixels.", { size: amount(CHECK_SIDE) })}</p>
+        ) : mode === "diff" && compared.last ? (
+          <p className="board-hint">{t("Compared at {size} pixels.", { size: amount(Math.max(compared.last?.marks.width ?? 0, compared.last?.marks.height ?? 0)) })}</p>
         ) : (
           <p className="board-hint" data-long="">
             {t("Zoom with the wheel or two fingers, drag to move the drawing.")}

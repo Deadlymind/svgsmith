@@ -2,7 +2,13 @@
 import { decodeEntities, readMarkup, type Tag } from "./markup";
 import { parseLength } from "./parse";
 
-export type XmlElement = { name: string; attributes: [name: string, value: string][]; children: XmlNode[] };
+export type XmlElement = {
+  name: string;
+  attributes: [name: string, value: string][];
+  children: XmlNode[];
+  /** Its contents as HTML, where a language cannot take them as elements. */
+  html?: string;
+};
 export type XmlNode = XmlElement | string;
 
 const KEEPS_BLANKS = new Set(["text", "tspan", "textPath", "a", "title", "desc", "style", "pre"]);
@@ -11,13 +17,15 @@ const KEEPS_BLANKS = new Set(["text", "tspan", "textPath", "a", "title", "desc",
 export function readTree(source: string): XmlElement | null {
   const markup = readMarkup(source);
   if (!markup) return null;
+  /** In HTML every blank between two elements counts. */
+  const inHtml = (tag: Tag | null): boolean => tag !== null && (tag.name === "foreignObject" ? tag.children.length > 0 : inHtml(tag.parent));
   const text = (from: number, to: number, parent: Tag): string[] => {
     let out = "";
     for (const [part] of source.slice(from, to).matchAll(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|[^<]+/g)) {
       if (part.startsWith("<![CDATA[")) out += part.slice(9, -3);
       else if (!part.startsWith("<")) out += decodeEntities(part);
     }
-    return out.trim() === "" && !(out && KEEPS_BLANKS.has(parent.name)) ? [] : [out];
+    return out.trim() === "" && !(out && (KEEPS_BLANKS.has(parent.name) || (parent.name !== "foreignObject" && inHtml(parent)))) ? [] : [out];
   };
   const build = (tag: Tag): XmlElement => {
     const children: XmlNode[] = [];

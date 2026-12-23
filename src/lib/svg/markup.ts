@@ -3,7 +3,7 @@
  * the text. It works the same in a worker, in a test and while the site is built, and because it knows the
  * positions, one number of a file can be changed without touching the rest of it.
  */
-import { type Look, lookOf, plainCss, readRules, type Rules } from "./css";
+import { type Look, lookOf, plainCss, readDeclarations, readRules, type Rules } from "./css";
 
 export type Attribute = {
   name: string;
@@ -154,6 +154,7 @@ export const attribute = (tag: Tag, name: string): string | null => tag.attribut
 /** What a style="…" says about one property. */
 export function declared(style: string | null, property: string): string | null {
   if (!style) return null;
+  if (style.includes("(")) return readDeclarations(style).findLast(([name]) => name === property)?.[1].value ?? null;
   let found: string | null = null;
   for (const declaration of style.split(";")) {
     const colon = declaration.indexOf(":");

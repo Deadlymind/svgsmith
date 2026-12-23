@@ -2,7 +2,7 @@
  * Path data as something that can be edited. Every piece remembers how it was written, so that moving one
  * point rewrites the numbers of that point and leaves all the others as they were.
  */
-import type { Point } from "./matrix";
+import { apply, type Matrix, type Point } from "./matrix";
 import { num } from "./parse";
 
 export type Kind = "M" | "L" | "C" | "Q" | "A" | "Z";
@@ -429,31 +429,27 @@ export function splitAfter(segments: readonly Segment[], ref: NodeRef): Segment[
     const [a, b] = [middle(node, { x: piece.x1, y: piece.y1 }), middle({ x: piece.x1, y: piece.y1 }, piece)];
     const half = middle(a, b);
     parts.push(fresh({ kind: "Q", x1: a.x, y1: a.y, ...half }), fresh({ kind: "Q", x1: b.x, y1: b.y, x: piece.x, y: piece.y }));
-  } else {
-    for (const [p1, p2, p3] of piece.kind === "A" ? arcToCubics(node, piece) : [[{ x: piece.x1, y: piece.y1 }, { x: piece.x2, y: piece.y2 }, { x: piece.x, y: piece.y }]]) parts.push(fresh({ kind: "C", x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, x: p3.x, y: p3.y }));
-    // A long arc already came apart into several curves. A short one is cut in half like any other curve.
-    if (parts.length === 1) {
-      const one = parts[0];
-      const [a, m, b] = [middle(node, { x: one.x1, y: one.y1 }), middle({ x: one.x1, y: one.y1 }, { x: one.x2, y: one.y2 }), middle({ x: one.x2, y: one.y2 }, one)];
-      const [c, d] = [middle(a, m), middle(m, b)];
-      const half = middle(c, d);
-      parts.splice(0, 1, fresh({ kind: "C", x1: a.x, y1: a.y, x2: c.x, y2: c.y, ...half }), fresh({ kind: "C", x1: d.x, y1: d.y, x2: b.x, y2: b.y, x: one.x, y: one.y }));
-    }
+  } else if (piece.kind === "A") parts.push(...cutArc(node, piece));
+  else {
+    const [c1, c2] = [{ x: piece.x1, y: piece.y1 }, { x: piece.x2, y: piece.y2 }];
+    const [a, m, b] = [middle(node, c1), middle(c1, c2), middle(c2, piece)];
+    const [c, d] = [middle(a, m), middle(m, b)];
+    parts.push(fresh({ kind: "C", x1: a.x, y1: a.y, x2: c.x, y2: c.y, ...middle(c, d) }), fresh({ kind: "C", x1: d.x, y1: d.y, x2: b.x, y2: b.y, x: piece.x, y: piece.y }));
   }
   next.splice(index, 1, ...parts);
   return settle(next);
 }
 
-/** An arc as curves of at most a quarter turn each: two control points and the end. */
-export function arcToCubics(from: Point, arc: Shape): [Point, Point, Point][] {
-  const end = { x: arc.x, y: arc.y };
+type Turn = { cx: number; cy: number; rx: number; ry: number; cos: number; sin: number; first: number; sweep: number };
+
+/** The ellipse an arc is a part of, where on it the arc begins and how far it goes. Null for an arc that is a straight line. */
+function turnOf(from: Point, arc: Shape): Turn | null {
   let { rx, ry } = arc;
-  if (near(from.x, end.x) && near(from.y, end.y)) return [];
-  if (rx < 1e-9 || ry < 1e-9) return [[from, end, end]];
+  if (rx < 1e-9 || ry < 1e-9) return null;
   // The way from the end points to the centre, as the SVG specification describes it (appendix B.2.4).
   const phi = (arc.rotation * Math.PI) / 180;
   const [cos, sin] = [Math.cos(phi), Math.sin(phi)];
-  const [dx, dy] = [(from.x - end.x) / 2, (from.y - end.y) / 2];
+  const [dx, dy] = [(from.x - arc.x) / 2, (from.y - arc.y) / 2];
   const [px, py] = [cos * dx + sin * dy, -sin * dx + cos * dy];
   const over = (px * px) / (rx * rx) + (py * py) / (ry * ry);
   if (over > 1) {
@@ -463,22 +459,49 @@ export function arcToCubics(from: Point, arc: Shape): [Point, Point, Point][] {
   const base = rx * rx * py * py + ry * ry * px * px;
   const factor = (arc.large === arc.sweep ? -1 : 1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - base) / base));
   const [qx, qy] = [(factor * rx * py) / ry, (-factor * ry * px) / rx];
-  const [cx, cy] = [cos * qx - sin * qy + (from.x + end.x) / 2, sin * qx + cos * qy + (from.y + end.y) / 2];
+  const [cx, cy] = [cos * qx - sin * qy + (from.x + arc.x) / 2, sin * qx + cos * qy + (from.y + arc.y) / 2];
   const first = Math.atan2((py - qy) / ry, (px - qx) / rx);
   let sweep = Math.atan2((-py - qy) / ry, (-px - qx) / rx) - first;
   if (arc.sweep && sweep < 0) sweep += 2 * Math.PI;
   if (!arc.sweep && sweep > 0) sweep -= 2 * Math.PI;
+  return { cx, cy, rx, ry, cos, sin, first, sweep };
+}
+
+const onTurn = ({ cx, cy, rx, ry, cos, sin }: Turn, x: number, y: number): Point => ({ x: cos * rx * x - sin * ry * y + cx, y: sin * rx * x + cos * ry * y + cy });
+
+/** An arc as curves of at most a quarter turn each: two control points and the end. */
+export function arcToCubics(from: Point, arc: Shape): [Point, Point, Point][] {
+  const end = { x: arc.x, y: arc.y };
+  if (near(from.x, end.x) && near(from.y, end.y)) return [];
+  const turn = turnOf(from, arc);
+  if (!turn) return [[from, end, end]];
+  const { first, sweep } = turn;
   const count = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2) - 1e-6));
   const step = sweep / count;
   const k = (4 / 3) * Math.tan(step / 4);
-  const place = (x: number, y: number): Point => ({ x: cos * rx * x - sin * ry * y + cx, y: sin * rx * x + cos * ry * y + cy });
   return Array.from({ length: count }, (_, index) => {
     const [a, b] = [first + step * index, first + step * (index + 1)];
     return [
-      place(Math.cos(a) - k * Math.sin(a), Math.sin(a) + k * Math.cos(a)),
-      place(Math.cos(b) + k * Math.sin(b), Math.sin(b) - k * Math.cos(b)),
-      index === count - 1 ? end : place(Math.cos(b), Math.sin(b)),
+      onTurn(turn, Math.cos(a) - k * Math.sin(a), Math.sin(a) + k * Math.cos(a)),
+      onTurn(turn, Math.cos(b) + k * Math.sin(b), Math.sin(b) - k * Math.cos(b)),
+      index === count - 1 ? end : onTurn(turn, Math.cos(b), Math.sin(b)),
     ] as [Point, Point, Point];
+  });
+}
+
+/**
+ * An arc cut into arcs of the same length. Two are enough unless they come close to half circles: with their ends
+ * nearly a diameter apart, the last digit of a number would decide where their middle is.
+ */
+function cutArc(from: Point, arc: Segment): Segment[] {
+  const turn = turnOf(from, arc);
+  if (!turn) return [fresh({ kind: "L", ...middle(from, arc) }), fresh({ kind: "L", x: arc.x, y: arc.y })];
+  const { rx, ry, first, sweep } = turn;
+  const count = Math.abs(sweep) < Math.PI * 1.4 ? 2 : 3;
+  return Array.from({ length: count }, (_, index) => {
+    const angle = first + (sweep / count) * (index + 1);
+    const end = index === count - 1 ? { x: arc.x, y: arc.y } : onTurn(turn, Math.cos(angle), Math.sin(angle));
+    return fresh({ kind: "A", rx, ry, rotation: arc.rotation, large: false, sweep: arc.sweep, ...end });
   });
 }
 
@@ -498,4 +521,55 @@ export function toCubics(segments: readonly Segment[]): { kind: "M" | "L" | "C" 
     pen = end;
   }
   return out;
+}
+
+/** A box that surely holds the whole outline: the control points of a curve lie outside of it, never inside. */
+export function cubicBox(d: string): { left: number; top: number; right: number; bottom: number } | null {
+  const box = { left: Number.POSITIVE_INFINITY, top: Number.POSITIVE_INFINITY, right: Number.NEGATIVE_INFINITY, bottom: Number.NEGATIVE_INFINITY };
+  for (const { points } of toCubics(parsePath(d).segments)) {
+    for (const { x, y } of points) {
+      box.left = Math.min(box.left, x);
+      box.right = Math.max(box.right, x);
+      box.top = Math.min(box.top, y);
+      box.bottom = Math.max(box.bottom, y);
+    }
+  }
+  return box.right >= box.left ? box : null;
+}
+
+/** The same path without the smooth curves that take their first control point from the curve before them. */
+export function longhand(d: string): string {
+  if (!/[st]/i.test(d)) return d;
+  const { segments } = parsePath(d);
+  const full: Record<string, string> = { s: "c", S: "C", t: "q", T: "Q" };
+  return printPath(segments.map((one) => (full[one.letter] ? { ...one, letter: full[one.letter], lettered: true, raw: null } : one)), 10);
+}
+
+/** The outline after a transformation that turns, mirrors or moves it but keeps its size. Null for any other. */
+export function turned(d: string, m: Matrix, digits: number): string | null {
+  const { segments, ok } = parsePath(d);
+  const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  if (!ok || !same(Math.hypot(m[0], m[1]), 1) || !same(Math.hypot(m[2], m[3]), 1) || !same(m[0] * m[2] + m[1] * m[3], 0)) return null;
+  const mirrored = m[0] * m[3] - m[1] * m[2] < 0;
+  const next = segments.map((one): Segment => {
+    const [end, first, second] = [apply(m, one.x, one.y), apply(m, one.x1, one.y1), apply(m, one.x2, one.y2)];
+    const angle = (one.rotation * Math.PI) / 180;
+    const axis = [m[0] * Math.cos(angle) + m[2] * Math.sin(angle), m[1] * Math.cos(angle) + m[3] * Math.sin(angle)];
+    return { ...one, ...end, x1: first.x, y1: first.y, x2: second.x, y2: second.y, rotation: one.rx === one.ry ? 0 : (Math.atan2(axis[1], axis[0]) * 180) / Math.PI, sweep: mirrored ? !one.sweep : one.sweep, raw: null };
+  });
+  return printPath(next, digits);
+}
+
+/** Where a cubic curve turns back between its ends, in one direction. */
+export function turningPoints(a: number, b: number, c: number, d: number): number[] {
+  const [p, q, r] = [d - 3 * c + 3 * b - a, 2 * (c - 2 * b + a), b - a];
+  const at = (t: number) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+  const roots: number[] = [];
+  if (Math.abs(p) < 1e-12) {
+    if (Math.abs(q) > 1e-12) roots.push(-r / q);
+  } else {
+    const under = q * q - 4 * p * r;
+    if (under >= 0) roots.push((-q + Math.sqrt(under)) / (2 * p), (-q - Math.sqrt(under)) / (2 * p));
+  }
+  return roots.filter((t) => t > 0 && t < 1).map(at);
 }

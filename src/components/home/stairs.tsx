@@ -2,7 +2,7 @@
 import type { CSSProperties } from "react";
 import { plural, t } from "@/i18n";
 import { amount } from "@/lib/format";
-import { PLUGINS } from "@/lib/svg/plugins";
+import { DEFAULT_SETTINGS, PLUGINS } from "@/lib/svg/plugins";
 import { stepName } from "@/lib/svg/step-names";
 import { useLocale } from "@/use-locale";
 import type { Taken } from "./data";
@@ -22,7 +22,7 @@ export function Stairs({ steps, before, after }: Taken) {
   });
   const rest = bars.at(-1)?.to ?? before;
   if (small.length) bars.push({ id: "small", name: plural(small.length, "{count} smaller step", "{count} smaller steps"), saved: rest - after, from: rest, to: after });
-  const idle = PLUGINS.length - steps.filter(({ id }) => PLUGINS.some((plugin) => plugin.id === id)).length;
+  const idle = PLUGINS.filter(({ id }) => DEFAULT_SETTINGS.plugins[id] && !steps.some((step) => step.id === id)).length;
   return (
     <section className="stairs" aria-labelledby="stairs-title">
       <h2 id="stairs-title">What each step took off</h2>

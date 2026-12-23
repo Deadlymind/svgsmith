@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Draft, type History, useDraft, useHistory } from "@/kit";
+import { type Draft, fromClassic, type History, useClassicWork, useDraft, useHistory } from "@/kit";
+import { uniqueNames } from "@/lib/svg/files";
 import type { Incoming } from "@/lib/svg/incoming";
-import { DEFAULT_SETTINGS, loadSettings, PLUGINS, saveSettings, type Settings } from "@/lib/svg/plugins";
+import { classicSettings, DEFAULT_SETTINGS, loadSettings, readSettings, saveSettings, type Settings } from "@/lib/svg/plugins";
 
 export type Item = {
   id: string;
@@ -34,15 +35,20 @@ const newId = (): string => {
   return `${Date.now().toString(36)}-${made}`;
 };
 
+/** Pasted markup has no name of its own. */
+export const PASTED = "pasted.svg";
+const isPasted = (name: string) => /^pasted(?:-\d+)?\.svg$/.test(name);
+
 /** Puts files on top of what is there. The drawing the tool opens with, called `sample`, makes room for them. */
 function adding(files: Incoming[], settings: Partial<Settings> | undefined, sample: string): (now: Work) => Work {
   const fresh = files.map(({ name, text }): Item => ({ id: newId(), name, source: text, original: text }));
   return (now) => {
     const kept = untouched(now, sample) ? [] : now.items;
     // A second click on the same sample, or a file dropped twice, shows the one that is already there.
-    const there = (one: Item) => kept.find((item) => item.name === one.name && item.original === one.original && item.source === one.source);
+    const there = (one: Item) => kept.find((item) => (item.name === one.name || (isPasted(item.name) && one.name === PASTED)) && item.original === one.original && item.source === one.source);
+    const named = (one: Item): Item => (one.name === PASTED ? { ...one, name: uniqueNames([...kept.map(({ name }) => name), PASTED])[kept.length] } : one);
     return {
-      items: [...kept, ...fresh.filter((one) => !there(one))],
+      items: [...kept, ...fresh.filter((one) => !there(one)).map(named)],
       active: fresh.length > 1 ? null : (there(fresh[0]) ?? fresh[0]).id,
       settings: settings ? { ...now.settings, ...settings } : now.settings,
     };
@@ -53,9 +59,8 @@ function adding(files: Incoming[], settings: Partial<Settings> | undefined, samp
 function tidy(kept: Work): Work | null {
   const items = Array.isArray(kept?.items) ? kept.items.filter((item) => typeof item?.source === "string" && typeof item.name === "string" && typeof item.id === "string") : [];
   if (!items.length) return null;
-  const settings: Settings = { ...DEFAULT_SETTINGS, ...kept.settings, plugins: Object.fromEntries(PLUGINS.map(({ id, default: on }) => [id, kept.settings?.plugins?.[id] ?? on])) };
   const active = items.some(({ id }) => id === kept.active) ? kept.active : items.length > 1 ? null : items[0].id;
-  return { items: items.map((item) => ({ ...item, original: item.original ?? item.source })), active, settings };
+  return { items: items.map((item) => ({ ...item, original: item.original ?? item.source })), active, settings: readSettings(kept.settings) };
 }
 
 export type Desk = {
@@ -134,6 +139,24 @@ export function useWork(first: { name: string; source: string }): Desk {
   useEffect(() => {
     if (settled.current) saveSettings(work.settings);
   }, [work.settings]);
+
+  // The classic design keeps no files, only its settings.
+  useClassicWork("settings", {
+    ready,
+    empty: sample,
+    read: () => {
+      const classic = classicSettings();
+      if (!classic) return null;
+      const text = JSON.stringify(classic);
+      const { first, taken } = fromClassic("settings", [text], String);
+      const here = JSON.stringify(readSettings(sample ? loadSettings() : work.settings));
+      if (text !== here && !(first && text === JSON.stringify(readSettings(DEFAULT_SETTINGS)))) return text;
+      // Both say the same, or nobody has ever chosen anything there.
+      taken();
+      return null;
+    },
+    open: (text) => change((now) => ({ ...now, settings: readSettings(JSON.parse(text) as Settings) })),
+  });
 
   return {
     work,

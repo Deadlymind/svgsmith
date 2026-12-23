@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
-import { asideOf, readKey, removeKeys, toast, writeKeys } from "@/kit";
+import { asideOf, earlyOf, readKey, removeKeys, toast, writeKeys } from "@/kit";
 import { DRAFT, type Item, type Work } from "@/components/tool/use-work";
 import { amount } from "@/lib/format";
 import { useLocale } from "@/use-locale";
 
 type Kept = { at: number; value: Work };
-const places = [DRAFT, asideOf(DRAFT)];
+const places = [DRAFT, asideOf(DRAFT), earlyOf(DRAFT)];
 
 /** Looks into the storage of this very browser and says what lies there. */
 export function KeptWork() {
@@ -24,7 +24,8 @@ export function KeptWork() {
     };
   }, []);
   const found = Array.isArray(kept) ? kept.filter((one) => one !== undefined) : [];
-  const items: Item[] = found.flatMap(({ value }) => value.items ?? []);
+  // Two versions of the work often have files in common.
+  const items: Item[] = [...new Map(found.flatMap(({ value }) => value?.items ?? []).map((item) => [`${item.name}\n${item.source}`, item])).values()];
   const size = new Blob(items.map(({ source }) => source)).size;
   const last = Math.max(...found.map(({ at }) => at));
 

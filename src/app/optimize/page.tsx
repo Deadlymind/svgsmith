@@ -13,6 +13,6 @@ export const metadata: Metadata = {
   openGraph: { ...share, title: `${title} · ${siteConfig.name}`, description, url: "/optimize/" },
 };
 
-export default function Page() {
-  return <Tool first={firstDrawing(8)} />;
+export default async function Page() {
+  return <Tool first={await firstDrawing(8)} />;
 }

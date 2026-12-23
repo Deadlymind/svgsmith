@@ -149,30 +149,39 @@ export function matchingPreset(settings: Settings): PresetId | null {
   return null;
 }
 
-const STORAGE_KEY = "svgsmith:settings:v1";
+const STORAGE_KEY = "svgsmith:settings:v2";
+/** The classic design keeps its settings under this name. They belong to it: this design only reads them. */
+const CLASSIC_KEY = "svgsmith:settings:v1";
 
-export function loadSettings(): Settings {
+/** Settings from outside of this version of the app: only what it knows counts, always in the same order. */
+export function readSettings(saved: Partial<Settings> | null | undefined): Settings {
+  const precision = Number(saved?.precision ?? Number.NaN);
+  const flag = (name: "sanitize" | "multipass" | "pretty") => (typeof saved?.[name] === "boolean" ? saved[name] : DEFAULT_SETTINGS[name]);
+  return {
+    sanitize: flag("sanitize"),
+    precision: Number.isInteger(precision) && precision >= 0 && precision <= 8 ? precision : DEFAULT_SETTINGS.precision,
+    multipass: flag("multipass"),
+    pretty: flag("pretty"),
+    plugins: Object.fromEntries(
+      PLUGINS.map((p) => {
+        const value = saved?.plugins?.[p.id];
+        return [p.id, typeof value === "boolean" ? value : p.default];
+      }),
+    ),
+  };
+}
+
+function stored(key: string): Settings | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const saved = JSON.parse(raw) as Partial<Settings>;
-    const precision = Number(saved.precision);
-    return {
-      sanitize: typeof saved.sanitize === "boolean" ? saved.sanitize : DEFAULT_SETTINGS.sanitize,
-      precision: Number.isInteger(precision) && precision >= 0 && precision <= 8 ? precision : DEFAULT_SETTINGS.precision,
-      multipass: typeof saved.multipass === "boolean" ? saved.multipass : DEFAULT_SETTINGS.multipass,
-      pretty: typeof saved.pretty === "boolean" ? saved.pretty : DEFAULT_SETTINGS.pretty,
-      plugins: Object.fromEntries(
-        PLUGINS.map((p) => {
-          const value = saved.plugins?.[p.id];
-          return [p.id, typeof value === "boolean" ? value : p.default];
-        }),
-      ),
-    };
+    const saved = JSON.parse(window.localStorage.getItem(key) ?? "null") as Partial<Settings> | null;
+    return saved && readSettings(saved);
   } catch {
-    return DEFAULT_SETTINGS;
+    return null;
   }
 }
+
+export const loadSettings = (): Settings => stored(STORAGE_KEY) ?? DEFAULT_SETTINGS;
+export const classicSettings = (): Settings | null => stored(CLASSIC_KEY);
 
 export function saveSettings(settings: Settings) {
   try {

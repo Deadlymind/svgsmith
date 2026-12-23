@@ -4,7 +4,7 @@ import { difference } from "@/components/parts/use-difference";
 import { inBackground, stopBackground } from "@/lib/svg/background";
 import { createEngine, type Engine, type Outcome, type Result } from "@/lib/svg/engine";
 import type { Settings } from "@/lib/svg/plugins";
-import { type Diff, verdictOf } from "@/lib/svg/raster";
+import { type Judged, verdictOf } from "@/lib/svg/raster";
 import type { Item, Work } from "./use-work";
 
 type Kept = { latest: Outcome; good: Result | null };
@@ -16,8 +16,8 @@ const add = (before: ReadonlyMap<string, Kept>, answers: readonly [string, Outco
   return next;
 };
 
-/** Whether a file still looks the same, without the pixels themselves: hundreds of them would fill the memory. */
-export type Check = { source: string; output: string; diff: Omit<Diff, "marks"> | null };
+/** Whether a file still looks the same. */
+export type Check = { source: string; output: string; diff: Judged | null };
 export type Verdict = "same" | "traces" | "different" | "unknown";
 
 export type Results = {
@@ -26,15 +26,22 @@ export type Results = {
   /** The last result that worked, to keep something on show while the markup has a mistake. */
   last: (item: Item) => Result | null;
   verdict: (item: Item) => Verdict;
+  /** Whether its drawing would be lost on a dark or on a light board. */
+  ink: (item: Item) => Judged["ink"];
   /** How many files still wait for their result. */
   waiting: number;
+  /** The step a large file is at. Null for the usual ones, which are done before anybody could read it. */
+  doing: (item: Item) => string | null;
 };
+
+const judged = ({ changed, pixels, patch, blank, ink, ratioChanged, symbols }: Judged): Judged => ({ changed, pixels, patch, blank, ink, ratioChanged, symbols });
 
 /** Optimises the file on the bench at once and all others behind it, each in a worker of its own. */
 export function useResults({ items, active, settings }: Work, first: Result): Results {
   const front = useRef<Engine | null>(null);
   const [kept, setKept] = useState<ReadonlyMap<string, Kept>>(() => new Map([[items[0]?.id ?? "", { latest: first, good: first }]]));
   const [checks, setChecks] = useState<ReadonlyMap<string, Check>>(new Map());
+  const [doing, setDoing] = useState<{ id: string; step: string } | null>(null);
   const now = useRef(kept);
   useEffect(() => {
     now.current = kept;
@@ -55,8 +62,11 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
     const timer = setTimeout(
       () => {
         front.current ??= createEngine();
-        void front.current.process(item.source, settings).then((outcome) => {
-          if (outcome) setKept((before) => add(before, [[item.id, outcome]]));
+        const tell = (step: string) => setDoing({ id: item.id, step });
+        void front.current.process(item.source, settings, tell).then((outcome) => {
+          if (!outcome) return;
+          setDoing(null);
+          setKept((before) => add(before, [[item.id, outcome]]));
         });
       },
       item.source.length > 200_000 ? 220 : 16,
@@ -107,7 +117,7 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
       const { id, source, output } = open.find((one) => one.id === active) ?? open[0];
       const full = await difference(source, output);
       if (!live) return;
-      const diff = full && { changed: full.changed, pixels: full.pixels, ratioChanged: full.ratioChanged };
+      const diff = full && judged(full);
       setChecks((before) => new Map(before).set(id, { source, output, diff }));
     }, 60);
     return () => {
@@ -130,9 +140,12 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
       last: (one) => kept.get(one.id)?.good ?? null,
       verdict: (one) => {
         const found = check(one);
-        return found?.diff ? verdictOf(found.diff) : "unknown";
+        const verdict = found?.diff ? verdictOf(found.diff) : "blank";
+        return verdict === "blank" ? "unknown" : verdict;
       },
+      ink: (one) => checks.get(one.id)?.diff?.ink ?? null,
       waiting,
+      doing: (one) => (doing?.id === one.id && !outcome(one) ? doing.step : null),
     };
-  }, [kept, checks, settings, waiting]);
+  }, [kept, checks, settings, waiting, doing]);
 }

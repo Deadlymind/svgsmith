@@ -40,6 +40,12 @@ export function normalizeColor(value: string): string | null {
   return probe.fillStyle === first ? simple(first) : null;
 }
 
-/** Every fill and stroke with a colour of its own, in a style="…" or in a style sheet, takes that of the text. */
+/** Every fill and stroke with a colour of its own, in a style="…" or in a style sheet, takes that of the text. So does what currentColor would mean. */
 export const cssToCurrent = (css: string): string =>
-  css.replace(/(^|[;{])(\s*(?:fill|stroke)\s*:\s*)([^;}!]+)/gi, (whole, lead: string, property: string, value: string) => (normalizeColor(value.trim()) ? `${lead}${property}currentColor` : whole));
+  css.replace(/(^|[;{]|\*\/)(\s*(fill|stroke|color)\s*:\s*)([^;}!]+)(!\s*important)?/gi, (whole, lead: string, property: string, name: string, value: string, important = "") => {
+    const colour = normalizeColor(value.trim());
+    if (!colour) return whole;
+    // What let the ground shine through still does.
+    const through = colour.length === 9 && name.toLowerCase() !== "color" ? `;${name}-opacity:${Number((Number.parseInt(colour.slice(7), 16) / 255).toFixed(2))}${important}` : "";
+    return `${lead}${property}currentColor${important}${through}`;
+  });

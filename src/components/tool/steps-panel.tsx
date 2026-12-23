@@ -8,7 +8,9 @@ import { amount } from "@/lib/format";
 import { inBackground } from "@/lib/svg/background";
 import type { Step } from "@/lib/svg/optimize";
 import { DEFAULT_SETTINGS, matchingPreset, PLUGIN_BY_ID, PLUGINS, PRESETS, type Settings } from "@/lib/svg/plugins";
+import { looksSame } from "@/lib/svg/raster";
 import { stepName } from "@/lib/svg/step-names";
+import type { Reason } from "@/lib/svg/traits";
 import { findLightest } from "./use-stops";
 import type { Desk } from "./use-work";
 
@@ -20,6 +22,15 @@ const HINTS: Record<string, string> = {
   pretty: "Indents the markup so it is easy to read. Off writes a single minified line.",
 };
 const hintOf = (id: string) => HINTS[id] ?? PLUGIN_BY_ID.get(id)?.hint ?? "";
+
+/** Why a step is left out for the file on the bench. */
+const REASONS: Record<Reason, string> = {
+  moving: "The drawing is animated, and these steps look at its first moment only.",
+  rules: "The style sheet names or counts shapes, or reacts to the screen. These steps would change what its rules reach.",
+  library: "This file keeps symbols for other pages. These steps would delete what looks unused.",
+  parts: "Other parts of the drawing rely on what these steps would change.",
+};
+const reasons = Object.keys(REASONS) as Reason[];
 
 /** "−1,110", or "+612" for a step that makes the file longer. */
 const signed = (saved: number) => (saved > 0 ? `−${amount(saved)}` : saved < 0 ? `+${amount(-saved)}` : "0");
@@ -43,7 +54,11 @@ type Props = {
   /** Those of the file on the bench, or added up over all files. */
   steps: readonly Step[];
   /** Steps that are switched on, but would break the file on the bench. */
-  left: readonly string[];
+  left: readonly (readonly [id: string, reason: Reason])[];
+  /** Decimals that are kept on top of the chosen ones, because the drawing is tiny inside. */
+  finer: number;
+  /** Files are open, whether they are done or not. */
+  open: boolean;
   /** What the steps belong to: another file is measured afresh. */
   of: string;
   /** The weight of the result, to compare switched-off steps with. */
@@ -53,7 +68,7 @@ type Props = {
   waiting: boolean;
 };
 
-export function StepsPanel({ desk, steps, left, of, weight, sources, waiting }: Props) {
+export function StepsPanel({ desk, steps, left, finer, open, of, weight, sources, waiting }: Props) {
   const { settings } = desk.work;
   const [memory, setMemory] = useState<Memory>(() => remember({ of: "", order: [], saved: {} }, of, steps));
   const next = remember(memory, of, steps);
@@ -78,8 +93,9 @@ export function StepsPanel({ desk, steps, left, of, weight, sources, waiting }: 
   const turnAll = (ids: readonly string[], on: boolean) => desk.set(({ plugins }) => ({ plugins: { ...plugins, ...Object.fromEntries(ids.map((id) => [id, on])) } }));
 
   const worked = next.order;
-  const harmful = PLUGINS.filter(({ id }) => settings.plugins[id] && left.includes(id) && !worked.includes(id));
-  const idle = PLUGINS.filter(({ id }) => settings.plugins[id] && !left.includes(id) && !worked.includes(id));
+  const kept = new Map(left);
+  const harmful = PLUGINS.filter(({ id }) => settings.plugins[id] && kept.has(id) && !worked.includes(id));
+  const idle = PLUGINS.filter(({ id }) => settings.plugins[id] && !kept.has(id) && !worked.includes(id));
   const off = PLUGINS.filter(({ id }) => !settings.plugins[id] && !worked.includes(id));
   const most = Math.max(1, ...worked.map((id) => Math.abs(next.saved[id])));
   const now = Object.fromEntries(steps.map(({ id, saved }) => [id, saved]));
@@ -112,7 +128,7 @@ export function StepsPanel({ desk, steps, left, of, weight, sources, waiting }: 
         if (outcome?.status !== "ok") continue;
         bytes += outcome.after.raw;
         const diff = await difference(source, outcome.output);
-        if (diff && (diff.changed > 0 || diff.ratioChanged)) changes = true;
+        if (diff && !looksSame(diff)) changes = true;
       }
       found[id] = { saved: weight - bytes, changes };
       setTrial({ ...about, busy: true, found: { ...found } });
@@ -159,6 +175,7 @@ export function StepsPanel({ desk, steps, left, of, weight, sources, waiting }: 
         <Feather size={17} aria-hidden="true" />
         {search === null ? t("Find the fewest decimals") : plural(search, "Trying {count} decimal…", "Trying {count} decimals…")}
       </button>
+      {finer ? <p className="note">{plural(finer, "This drawing is tiny inside, so one more decimal is kept.", "This drawing is tiny inside, so {count} more decimals are kept.")}</p> : null}
       <div className="steps-title">
         <h3>What each step took off</h3>
         <button type="button" className="plain-button" onClick={() => setExplain((before) => !before)}>
@@ -168,25 +185,34 @@ export function StepsPanel({ desk, steps, left, of, weight, sources, waiting }: 
       {worked.length ? (
         <ul className="steps-list">{worked.map((id) => row(id, isOn(id, settings) ? signed(now[id] ?? 0) : t("off, was {bytes}", { bytes: signed(next.saved[id]) }), isOn(id, settings) ? Math.abs(now[id] ?? 0) / most : 0))}</ul>
       ) : (
-        <p className="note">{sources.length ? t("Nothing to take off: this file is as short as these steps can make it.") : t("Open a file to see what each step saves in it.")}</p>
+        <p className="note">{sources.length ? t("Nothing to take off: this file is as short as these steps can make it.") : open && waiting ? t("Optimising…") : t("Open a file to see what each step saves in it.")}</p>
       )}
 
       {harmful.length ? (
         <details className="steps-more">
           <summary>{plural(harmful.length, "{count} step is left out for this file", "{count} steps are left out for this file")}</summary>
-          <p className="note">Its animation or its style sheet relies on shapes that these steps would rebuild.</p>
-          <ul className="steps-list">{harmful.map(({ id }) => row(id, null, 0))}</ul>
+          {reasons.map((reason) => {
+            const mine = harmful.filter(({ id }) => kept.get(id) === reason);
+            return mine.length ? (
+              <div key={reason}>
+                <p className="note">{t(REASONS[reason])}</p>
+                <ul className="steps-list">{mine.map(({ id }) => row(id, null, 0))}</ul>
+              </div>
+            ) : null;
+          })}
         </details>
       ) : null}
-      <details className="steps-more">
-        <summary>{plural(idle.length, "{count} step found nothing to do", "{count} steps found nothing to do")}</summary>
-        <ul className="steps-list">{idle.map(({ id }) => row(id, null, 0))}</ul>
-        {idle.length ? (
-          <button type="button" className="button small" onClick={() => turnAll(idle.map(({ id }) => id), false)}>
-            Switch all of these off
-          </button>
-        ) : null}
-      </details>
+      {sources.length ? (
+        <details className="steps-more">
+          <summary>{plural(idle.length, "{count} step found nothing to do", "{count} steps found nothing to do")}</summary>
+          <ul className="steps-list">{idle.map(({ id }) => row(id, null, 0))}</ul>
+          {idle.length ? (
+            <button type="button" className="button small" onClick={() => turnAll(idle.map(({ id }) => id), false)}>
+              Switch all of these off
+            </button>
+          ) : null}
+        </details>
+      ) : null}
       <details className="steps-more">
         <summary>{plural(off.length, "{count} step is switched off", "{count} steps are switched off")}</summary>
         <p className="note">They can change how the file looks or works, so they wait for you.</p>

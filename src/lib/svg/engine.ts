@@ -1,9 +1,10 @@
 /** One file through the whole pipeline: read, strip what is unsafe, optimise in a worker, weigh. */
-import type { Run, Sizes } from "./optimize";
+import type { Run } from "./optimize";
 import { type Dimensions, parseSvg, readDimensions } from "./parse";
 import type { Settings } from "./plugins";
 import { EMPTY_REPORT, type SanitizeReport, sanitizeSvg } from "./sanitize";
-import type { Job, Reply } from "./worker";
+import type { Sizes } from "./weigh";
+import type { Job, News, Reply } from "./worker";
 
 type About = { source: string; settings: Settings };
 export type Result = About &
@@ -26,13 +27,13 @@ export type Failure = About & {
 export type Outcome = Result | Failure;
 
 export type Engine = {
-  /** Null when a newer request took the place of this one before it could begin. */
-  process: (source: string, settings: Settings) => Promise<Outcome | null>;
+  /** Null when a newer request took the place of this one before it could begin. `tell` hears from time to time which step a large file is at. */
+  process: (source: string, settings: Settings, tell?: (step: string) => void) => Promise<Outcome | null>;
   /** Ends the worker. The next request starts a new one. */
   stop: () => void;
 };
 
-type Waiting = { job: Job; answer: (reply: Reply | null) => void; since: number };
+type Waiting = { job: Job; answer: (reply: Reply | null) => void; tell?: (step: string) => void; since: number };
 /** A run that takes longer than this is given up as soon as something newer is asked for. */
 const patience = 1200;
 let count = 0;
@@ -58,8 +59,10 @@ export function createEngine(): Engine {
     waiting.since = performance.now();
     if (!worker) {
       worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-      worker.addEventListener("message", ({ data }: MessageEvent<Reply>) => {
-        if (data.id === current?.job.id) finish(data);
+      worker.addEventListener("message", ({ data }: MessageEvent<Reply | News>) => {
+        if (data.id !== current?.job.id) return;
+        if ("step" in data) current.tell?.(data.step);
+        else finish(data);
       });
       worker.addEventListener("error", (event) => {
         event.preventDefault();
@@ -77,7 +80,7 @@ export function createEngine(): Engine {
       next = null;
       finish(null);
     },
-    process: async (source, settings) => {
+    process: async (source, settings, tell) => {
       const about = { source, settings };
       const parsed = parseSvg(source);
       if (!parsed.ok) return { ...about, status: "error", stage: "parse", message: parsed.message, line: parsed.line, column: parsed.column, bytes: new Blob([source]).size };
@@ -86,7 +89,7 @@ export function createEngine(): Engine {
       count += 1;
       const job: Job = { id: count, source, clean, settings };
       const reply = await new Promise<Reply | null>((answer) => {
-        const waiting = { job, answer, since: 0 };
+        const waiting = { job, answer, tell, since: 0 };
         if (!current) begin(waiting);
         else {
           next?.answer(null);
@@ -99,8 +102,8 @@ export function createEngine(): Engine {
       });
       if (!reply) return null;
       if (!reply.ok) return { ...about, status: "error", stage: "optimize", message: reply.message, bytes: reply.before.raw };
-      const { output, steps, left, moving, before, after } = reply;
-      return { ...about, status: "ok", output, steps, left, moving, removed, before, after, dimensions };
+      const { output, steps, left, moving, taken, takers, finer, before, after } = reply;
+      return { ...about, status: "ok", output, steps, left, moving, taken, takers, finer, removed, before, after, dimensions };
     },
   };
 }

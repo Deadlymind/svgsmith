@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DesignNote } from "@/design/DesignSwitch";
 import { share } from "@/lib/site";
 import { KeptWork } from "./kept-work";
 import "../faq/faq.css";
@@ -53,7 +54,7 @@ const sections: { title: string; body: string[] }[] = [
   },
   {
     title: "Working offline",
-    body: ["Once the optimiser has loaded and you have optimised one file, you can disconnect from the internet and keep working. This is a simple way to verify that nothing is sent anywhere."],
+    body: ["After your first visit you can disconnect from the internet and keep working. This is a simple way to verify that nothing is sent anywhere."],
   },
   {
     title: "Changes to this policy",
@@ -80,9 +81,10 @@ export default function Privacy() {
               {body.map((text) => (
                 <p key={text}>{text}</p>
               ))}
+              {title === "Settings and cookies" ? <DesignNote /> : null}
             </article>
           ))}
-          <p className="note">Last updated: December 22, 2026</p>
+          <p className="note">Last updated: December 23, 2026</p>
         </section>
       </div>
     </div>

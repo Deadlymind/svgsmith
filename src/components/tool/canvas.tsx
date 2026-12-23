@@ -26,6 +26,8 @@ type Props = {
   view: View;
   onView: (change: (now: View) => View) => void;
   backdrop: Backdrop;
+  /** The drawing is so dark, or so light, that the film turns the other way under it. */
+  ink?: "dark" | "light" | null;
   hand?: Hand;
   cursor?: string;
   /** What lies on the board and not on the drawing: labels, the divider. */
@@ -39,7 +41,7 @@ const slack = (event: PointerEvent) => (event.pointerType === "mouse" ? 2 : 8);
 const arrows: Record<string, [number, number]> = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 
 /** The board itself: wheel and pinch zoom, dragging moves the drawing, arrow keys do so in steps. */
-export function Canvas({ label, describedBy, size, area, view, onView, backdrop, hand, cursor, over, children }: Props) {
+export function Canvas({ label, describedBy, size, area, view, onView, backdrop, ink, hand, cursor, over, children }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const press = useRef<Press | null>(null);
   const hands = useRef(new Map<number, { x: number; y: number }>());
@@ -186,6 +188,7 @@ export function Canvas({ label, describedBy, size, area, view, onView, backdrop,
       aria-label={label}
       aria-describedby={describedBy}
       data-backdrop={backdrop}
+      data-ink={ink ?? undefined}
       data-panning={panning || undefined}
       style={cursor ? { cursor } : undefined}
       onPointerDown={down}

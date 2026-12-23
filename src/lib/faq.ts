@@ -25,7 +25,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         id: "break",
         q: "Can optimising break my SVG?",
-        a: "It can, which is why SVGSmith checks. After every change it renders the original and the optimised file and compares them pixel by pixel. If they differ noticeably you get a warning, and the Difference view marks the changed pixels in magenta. The usual causes are a precision that is too low for a small icon, or an aggressive plugin such as removing the viewBox.",
+        a: "It can, which is why SVGSmith checks. After every change it renders the original and the optimised file and compares them pixel by pixel. If they differ noticeably you get a warning, and the Difference view marks the changed pixels in magenta. The usual causes are too few decimals for a small icon, or a step that rewrites more of the structure. “Find the cause” looks for it and switches it off.",
         proof: "rounding",
       },
       {
@@ -46,7 +46,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         id: "gzip",
         q: "Why is the gzipped size shown as well?",
-        a: "Web servers compress SVG before sending it, so the gzipped size is what your visitors actually download. Some optimisations shrink the raw file a lot but the gzipped file only a little, and seeing both numbers helps you judge whether a risky option is worth it.",
+        a: "Most web servers compress an SVG before they send it. The gzipped size is about what a visitor then downloads. Some optimisations shrink the raw file a lot but the gzipped file only a little, and seeing both numbers helps you judge whether a risky option is worth it.",
       },
       {
         id: "many",
@@ -67,7 +67,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         id: "tools",
         q: "What can the edit tools change?",
-        a: "They list every colour the file uses and let you swap any of them, switch fills and strokes to currentColor, crop the viewBox to the artwork or add padding around it, flip and rotate the drawing, and scale or set every stroke width at once. Each edit can be undone, and you can always edit the code directly.",
+        a: "They list every colour of the picture and let you swap any of them, switch fills and strokes to currentColor, crop the viewBox to the artwork or add padding around it, flip and rotate the drawing, and scale or set every stroke width at once. Each edit can be undone, and you can always edit the code directly.",
       },
       {
         id: "set",
@@ -114,7 +114,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         id: "upload",
         q: "Are my SVG files uploaded to a server?",
-        a: "No. Files are read, optimised and converted by your own browser. Nothing is sent to a server or shared with anyone. Once the page has loaded you can go offline and keep working.",
+        a: "No. Files are read, optimised and converted by your own browser. Nothing is sent to a server or shared with anyone. After your first visit it also works without a connection.",
       },
       {
         id: "kept",
@@ -129,7 +129,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         id: "stripped",
         q: "What exactly does \"Strip scripts and external references\" remove?",
-        a: "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.",
+        a: "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.",
       },
       {
         id: "free",

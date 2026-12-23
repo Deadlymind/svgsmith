@@ -67,11 +67,11 @@ const REMOTE_ATTRIBUTES = new Set([
 ]);
 
 const ANIMATION_ELEMENTS = new Set(["animate", "set", "animatetransform", "animatemotion"]);
-// An SVG used as a picture cannot run scripts or load anything, so it is as safe here as a PNG.
-const SAFE_IMAGE_DATA = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml)[;,]/i;
-// A font embedded in the file is not an external reference: stripping it changed how the text looks.
-const SAFE_FONT_DATA = /^data:(?:font\/[a-z0-9.+-]+|application\/(?:x-)?font-[a-z0-9.+-]+|application\/vnd\.ms-fontobject)[;,]/i;
-const SAFE_LINK = /^(?:https?:|mailto:|tel:)/i;
+/** What is written into the file itself is no reference to the outside, and as a picture or a font it cannot run anything. */
+const EMBEDDED = /^data:/i;
+const PICTURES = new Set(["image", "feimage", "img"]);
+/** A link does nothing until somebody follows it. These would run a script or open a page made up by the file. */
+const UNSAFE_LINK = /^(?:javascript|vbscript|data|blob):/i;
 
 /** Browsers ignore whitespace and control characters inside a URL scheme, so they are dropped before testing. */
 function compact(url: string): string {
@@ -92,25 +92,32 @@ function decodeCssEscapes(css: string): string {
   });
 }
 
-/** Rewrites CSS so that only same-document url(#id) values and embedded bitmaps and fonts survive. */
-const IMPORT = /@import\b[^;]*;?/gi;
+/** Up to its semicolon, and those in quotes and brackets do not count: Google Fonts writes "wght@400;700". */
+const IMPORT = /@import\b(?:[^;"'(]|"(?:\\[\s\S]|[^"\\])*(?:"|$)|'(?:\\[\s\S]|[^'\\])*(?:'|$)|\([^)]*(?:\)|$))*;?/gi;
 const URL_VALUE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi;
+/** Its strings are addresses too, apart from those that name a type. */
+const IMAGE_SET = /(?:-webkit-)?image-set\((?:[^()"']|"[^"]*"|'[^']*'|\([^()]*\))*(?:\)|$)/gi;
+/** "url(x) red" paints red when there is no x. Nothing is painted without the red. */
+const PAINT = /((?:^|[{;\s])(?:fill|stroke)\s*:\s*)url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)\s*([^;}!]*)/gi;
 
 function isAllowedUrl(target: string): boolean {
-  return isLocalUrl(target) || SAFE_IMAGE_DATA.test(compact(target)) || SAFE_FONT_DATA.test(compact(target));
+  return isLocalUrl(target) || EMBEDDED.test(compact(target));
 }
+const setIsAllowed = (set: string): boolean => [...set.replace(/type\([^)]*\)|url\([^)]*\)/gi, "").matchAll(/"([^"]*)"|'([^']*)'/g)].every(([, a, b]) => isAllowedUrl(a ?? b));
+/** A namespace looks like an address, but nothing is ever fetched from there. */
+const isName = (css: string, at: number): boolean => /@namespace\b[^;{}]*$/i.test(css.slice(Math.max(0, at - 200), at));
 
-function cleanCss(input: string, report: SanitizeReport): string {
+/** Rewrites CSS so that only same-document url(#id) values and embedded bitmaps and fonts survive. */
+export function cleanCss(input: string, report: SanitizeReport): string {
   const css = decodeCssEscapes(input);
-  let out = css.replace(IMPORT, () => {
+  const struck = (instead: string) => {
     report.external += 1;
-    return "";
-  });
-  out = out.replace(URL_VALUE, (whole, a?: string, b?: string, c?: string) => {
-    if (isAllowedUrl((a ?? b ?? c ?? "").trim())) return whole;
-    report.external += 1;
-    return "none";
-  });
+    return instead;
+  };
+  let out = css.replace(IMPORT, () => struck(""));
+  out = out.replace(PAINT, (whole, start: string, a?: string, b?: string, c?: string, otherwise = "") => (isAllowedUrl((a ?? b ?? c ?? "").trim()) ? whole : struck(start + (otherwise.trim() || "none"))));
+  out = out.replace(IMAGE_SET, (whole) => (setIsAllowed(whole) ? whole : struck("none")));
+  out = out.replace(URL_VALUE, (whole, a: string | undefined, b: string | undefined, c: string | undefined, at: number) => (isAllowedUrl((a ?? b ?? c ?? "").trim()) || isName(out, at) ? whole : struck("none")));
   // Legacy script hooks in CSS. No current browser runs them, but they have no place in an SVG.
   // Only the property named exactly "behavior": scroll-behavior is ordinary CSS.
   out = out.replace(/expression\s*\(|-moz-binding\s*:|(?<![\w-])behavior\s*:/gi, (whole) => {
@@ -129,8 +136,8 @@ function judge(tag: string, name: string, value: string): Kind | null {
   if (name === "href" || name === "src") {
     const url = compact(value);
     if (url === "" || url.startsWith("#")) return null;
-    if ((tag === "image" || tag === "feimage") && SAFE_IMAGE_DATA.test(url)) return null;
-    if (tag === "a" && SAFE_LINK.test(url)) return null;
+    if (PICTURES.has(tag) && EMBEDDED.test(url)) return null;
+    if (tag === "a" || tag === "area") return UNSAFE_LINK.test(url) ? "scripts" : null;
     return /^(?:javascript|vbscript):/i.test(url) ? "scripts" : "external";
   }
   if (name !== "style" && /url\(/i.test(decodeCssEscapes(value))) {
@@ -167,10 +174,11 @@ export function unsafeParts(source: string): { from: number; to: number; kind: K
     }
     if (name === "style") {
       const css = source.slice(tag.open, tag.end);
-      for (const match of css.matchAll(IMPORT)) found.push({ from: tag.open + match.index, to: tag.open + match.index + match[0].length, kind: "external" });
-      for (const match of css.replace(IMPORT, (rule) => " ".repeat(rule.length)).matchAll(URL_VALUE)) {
-        if (!isAllowedUrl((match[1] ?? match[2] ?? match[3] ?? "").trim())) found.push({ from: tag.open + match.index, to: tag.open + match.index + match[0].length, kind: "external" });
-      }
+      const mark = (match: RegExpExecArray) => found.push({ from: tag.open + match.index, to: tag.open + match.index + match[0].length, kind: "external" });
+      for (const match of css.matchAll(IMPORT)) mark(match);
+      const rest = css.replace(IMPORT, (rule) => " ".repeat(rule.length));
+      for (const match of rest.matchAll(IMAGE_SET)) if (!setIsAllowed(match[0])) mark(match);
+      for (const match of rest.matchAll(URL_VALUE)) if (!isAllowedUrl((match[1] ?? match[2] ?? match[3] ?? "").trim()) && !isName(rest, match.index)) mark(match);
     }
   }
   return found;
@@ -183,7 +191,9 @@ function sanitizeElement(el: Element, report: SanitizeReport) {
     if (attr.name === "xmlns" || attr.prefix === "xmlns") continue;
     const kind = judge(tag, name, attr.value);
     if (kind) {
-      el.removeAttributeNode(attr);
+      // Without the attribute the shape would turn black.
+      if (kind === "external" && (name === "fill" || name === "stroke")) attr.value = attr.value.replace(/^.*url\([^)]*\)\s*/i, "") || "none";
+      else el.removeAttributeNode(attr);
       report[kind] += 1;
     } else if (name === "style") {
       const cleaned = cleanCss(attr.value, report);
@@ -195,7 +205,7 @@ function sanitizeElement(el: Element, report: SanitizeReport) {
 /**
  * Removes everything in an SVG that could run code or load something from outside the file:
  * scripts, event handlers, embedded documents, remote images, external <use> targets, CSS
- * imports and non-local url() values, DOCTYPE entity declarations and stylesheet instructions.
+ * imports and non-local url() values, entities kept elsewhere and stylesheet instructions.
  * The markup is returned untouched when there was nothing to remove.
  */
 export function sanitizeSvg(svg: string): { svg: string; report: SanitizeReport } {
@@ -205,8 +215,8 @@ export function sanitizeSvg(svg: string): { svg: string; report: SanitizeReport 
   const { doc } = parsed;
 
   if (doc.doctype) {
-    // An internal subset can declare entities that expand to arbitrary markup.
-    if (/<!DOCTYPE[^>[]*\[/i.test(svg)) report.external += 1;
+    // Illustrator declares its namespaces here. The parser has put them in already, with everything that was hidden in them.
+    if (/<!ENTITY[^>"']*\s(?:SYSTEM|PUBLIC)\s/i.test(svg)) report.external += 1;
     doc.doctype.remove();
   }
 
@@ -214,6 +224,7 @@ export function sanitizeSvg(svg: string): { svg: string; report: SanitizeReport 
   const walker = doc.createTreeWalker(doc, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_PROCESSING_INSTRUCTION);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.nodeType === Node.PROCESSING_INSTRUCTION_NODE) {
+      if (!/^xml-stylesheet$/i.test(node.nodeName)) continue;
       doomed.push(node);
       report.external += 1;
       continue;

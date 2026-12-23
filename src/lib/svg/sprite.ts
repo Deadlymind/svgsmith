@@ -1,14 +1,28 @@
 /** Many files as one sheet of <symbol>s, each of them ready for a <use>. */
-import { cssToCurrent, normalizeColor } from "./color";
-import { applyChanges, attribute, type Change, changeAttribute, encodeAttribute, inside, localName, type Markup, readMarkup, type Tag } from "./markup";
+import { groundOf, rootMatrix } from "./drawing";
+import { followText, onlyColour } from "./follow";
+import { inSelector, moveIn, plainNames } from "./house";
+import { applyChanges, attribute, encodeAttribute, inside, localName, type Markup, readMarkup } from "./markup";
 import { num, parseLength, parseViewBox } from "./parse";
 
 export type SpriteFile = { name: string; svg: string };
-export type SpriteSymbol = { id: string; name: string; viewBox: string; width: number; height: number; markup: string };
+export type SpriteSymbol = {
+  id: string;
+  name: string;
+  /** The file it was made of. */
+  svg: string;
+  viewBox: string;
+  width: number;
+  height: number;
+  /** What stands in the sheet for it. */
+  markup: string;
+  /** The colour of the text at which it looks like its file. */
+  colour: string;
+};
 export type SpriteOptions = {
   /** Put in front of every id. */
   prefix: string;
-  /** Single coloured fills and strokes follow the colour of the text. */
+  /** Icons of a single colour follow that of the text. Any other drawing would lose something. */
   currentColor: boolean;
 };
 export type Sprite = {
@@ -18,6 +32,8 @@ export type Sprite = {
   symbols: SpriteSymbol[];
   /** Files that could not be read, or that say nothing about their size. */
   skipped: string[];
+  /** Files with several colours, which keep them although the others follow the text. */
+  colourful: string[];
 };
 
 /** "Arrow Left.min.svg" becomes "arrow-left". An id that begins with a digit would be hard to use in CSS. */
@@ -32,56 +48,55 @@ export function symbolId(name: string, prefix = ""): string {
   return /^[\p{L}_]/u.test(whole) ? whole : `icon-${whole}`.replace(/-+$/, "");
 }
 
-const PRESENTATION = /^(?:fill|stroke|color|opacity|font|text-anchor|clip-rule|paint-order|vector-effect|visibility|letter-spacing|word-spacing|style|class|role$|aria-|preserveAspectRatio$|xml:space$)/;
+/** What the <svg> says about the file or its place in a page. All the rest is the look of its shapes, and goes with them. */
+const OF_THE_FILE = /^(?:id|viewBox|width|height|x|y|version|baseProfile|enable-background|zoomAndPan|content(?:Script|Style)Type|transform|tabindex|focusable|xmlns|data-.*|on.*|(?!xml:)[\w.-]+:.*)$/i;
+/** Its size and what lies behind it, which only a page can use. */
+const PLACE = /^(?:width|height|(?:min|max)-(?:width|height)|margin.*|position|display|enable-background|transform.*)$/i;
 
-/** Rules for "path" or "g" would reach into every symbol of the sheet. They stay in their own. */
-const atHome = (selector: string, own: string): string =>
-  /^\s*@/.test(selector)
-    ? selector
-    : selector.replace(/[^,]+/g, (one) => one.replace(/^(\s*)([\s\S]*?)(\s*)$/, (whole, before: string, plain: string, after: string) => (!plain || /[.#]|^(?:from|to|[\d.]+%)$/.test(plain) ? whole : `${before}#${own}${/^(?:svg|:root)$/.test(plain) ? "" : ` ${plain}`}${after}`)));
+/** The attributes that move from the <svg> to its symbol. */
+function looksOf({ root }: Markup): string {
+  return root.attributes.flatMap(({ name, value }) => {
+    if (OF_THE_FILE.test(name)) return [];
+    const kept = name === "style" ? value.split(/;(?![^(]*\))/).filter((one) => one.trim() && !PLACE.test(one.slice(0, one.indexOf(":")).trim())).join(";") : value;
+    return kept ? [` ${name}="${encodeAttribute(kept)}"`] : [];
+  }).join("");
+}
 
-const inMask = (tag: Tag | null): boolean => tag !== null && (localName(tag) === "mask" || inMask(tag.parent));
+/** Rules that count elements, or look at the one before. */
+const COUNTS = /:(?:nth|first|last|only)-|[)\]\w*]\s*[+~]\s*[\w.#:*[]/;
 
-/** Gives ids and class names a home of their own, so that those of two files never meet. */
-function rename(markup: Markup, own: string, currentColor: boolean): Change[] {
-  const ids = new Set(markup.tags.flatMap((tag) => attribute(tag, "id") ?? []));
-  const styles = markup.tags.filter((tag) => localName(tag) === "style");
-  const css = styles.map((tag) => inside(markup.source, tag)).join("\n");
-  const classes = new Set([...css.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map(([, name]) => name));
-  const id = (name: string) => (ids.has(name) ? `${own}-${name}` : name);
-  const links = (text: string) => text.replace(/url\(\s*(["']?)#([^"')]+)\1\s*\)/g, (_, quote: string, name: string) => `url(${quote}#${id(name)}${quote})`);
-  const changes: Change[] = [];
-  for (const tag of markup.tags) {
-    for (const one of tag.attributes) {
-      let next = links(one.value);
-      if (one.name === "id") next = id(one.value);
-      else if ((one.name === "href" || one.name === "xlink:href") && one.value.startsWith("#")) next = `#${id(one.value.slice(1))}`;
-      else if (one.name === "class") next = one.value.split(/\s+/).map((name) => (classes.has(name) ? `${own}-${name}` : name)).join(" ");
-      else if (one.name === "begin" || one.name === "end") next = one.value.replace(/([\w-]+)(?=\.\w)/g, (name) => id(name));
-      else if (/^aria-(?:labelledby|describedby)$/.test(one.name)) next = one.value.split(/\s+/).map(id).join(" ");
-      // The white of a mask says how much shows. It is not a colour of the picture.
-      if (currentColor && !inMask(tag)) {
-        if (one.name === "style") next = cssToCurrent(next);
-        else if ((one.name === "fill" || one.name === "stroke") && normalizeColor(one.value)) next = "currentColor";
-      }
-      if (next !== one.value) changes.push(...changeAttribute(tag, one.name, next));
-    }
-  }
-  for (const tag of styles) {
-    const text = inside(markup.source, tag);
-    // Only names in selectors, which end where a block begins.
-    const next = (currentColor ? cssToCurrent : String)(links(text)).replace(/[^{}]+(?=\{)/g, (selector) => atHome(selector, own).replace(/\.(-?[_a-zA-Z][\w-]*)/g, (whole, name: string) => (classes.has(name) ? `.${own}-${name}` : whole)).replace(/#(-?[_a-zA-Z][\w-]*)/g, (whole, name: string) => (name === own ? whole : `#${id(name)}`)));
-    changes.push({ from: tag.open, to: tag.open + text.length, text: next });
-  }
-  return changes;
+/**
+ * A <use> copies shapes only. Where the rules of a file count elements, whatever is not copied moves out of the symbol
+ * and leaves a <desc> in its place, which every browser copies.
+ */
+function counted(markup: Markup): { before: string; content: string } {
+  const { source, root } = markup;
+  const styles = root.children.filter((tag) => localName(tag) === "style");
+  if (!COUNTS.test(styles.map((tag) => inside(source, tag).replace(/\{[^{}]*\}/g, "{}")).join())) return { before: "", content: inside(source, root).trim() };
+  const paints = /^(?:mask|pattern|marker|symbol|clipPath)$/;
+  const gone = root.children.filter((tag) => localName(tag) === "style" || (localName(tag) === "defs" && !tag.children.some((one) => paints.test(localName(one)))));
+  const rest = applyChanges(source, gone.map(({ start, end }) => ({ from: start, to: end, text: "<desc/>" })));
+  return { before: gone.map(({ start, end }) => source.slice(start, end)).join(""), content: rest.slice(root.open, rest.lastIndexOf("</")).trim() };
+}
+
+/** What a page paints and moves about the <svg> itself has to be drawn inside a symbol. */
+function drawnIn(markup: Markup, content: string, box: { x: number; y: number; width: number; height: number }): string {
+  const { root } = markup;
+  const matrix = rootMatrix(root);
+  const ground = groundOf(root);
+  const behind = ground ? `<rect x="${num(box.x)}" y="${num(box.y)}" width="${num(box.width)}" height="${num(box.height)}" fill="${encodeAttribute(ground)}" stroke="none"/>` : "";
+  const moved = matrix.every((value, index) => value === [1, 0, 0, 1, 0, 0][index]) ? content : `<g transform="matrix(${matrix.map((value) => num(value, 6)).join(" ")})">${content}</g>`;
+  return behind + moved;
 }
 
 export function toSprite(files: readonly SpriteFile[], { prefix, currentColor }: SpriteOptions): Sprite {
   const symbols: SpriteSymbol[] = [];
   const skipped: string[] = [];
+  const colourful: string[] = [];
   const taken = new Set<string>();
   const spaces = new Map<string, string>();
-  for (const { name, svg } of files) {
+  for (const { name, svg: written } of files) {
+    const svg = plainNames(written);
     const markup = readMarkup(svg);
     const box = markup && parseViewBox(attribute(markup.root, "viewBox"));
     const [w, h] = [parseLength(markup && attribute(markup.root, "width")), parseLength(markup && attribute(markup.root, "height"))];
@@ -94,28 +109,34 @@ export function toSprite(files: readonly SpriteFile[], { prefix, currentColor }:
     for (let count = 2; taken.has(id); count += 1) id = `${base}-${count}`;
     taken.add(id);
 
-    const changes = rename(markup, id, currentColor);
-    const ready = changes.length ? readMarkup(applyChanges(svg, changes)) : markup;
+    const colour = onlyColour(markup);
+    const follows = currentColor && colour !== null;
+    if (currentColor && !follows) colourful.push(name);
+    const coloured = follows ? readMarkup(applyChanges(svg, followText(markup))) : markup;
+    // Two hyphens never stand in the name of a symbol, so no name inside one can be that of another.
+    const ready = coloured && readMarkup(applyChanges(coloured.source, moveIn(coloured, { prefix: `${id}--`, root: "symbol", finds: `#${inSelector(id)}`, id, all: true }).changes));
     if (!ready) {
       skipped.push(name);
       continue;
     }
     for (const one of ready.root.attributes) if (one.name.startsWith("xmlns:") && !spaces.has(one.name)) spaces.set(one.name, one.value);
-    const viewBox = box ? [box.x, box.y, box.width, box.height].map((value) => num(value)).join(" ") : `0 0 ${num(w ?? 0)} ${num(h ?? 0)}`;
-    // Colours and line styles on the <svg> are what its shapes inherit, so they move to the symbol.
-    const kept = ready.root.attributes.filter((one) => PRESENTATION.test(one.name)).map((one) => ` ${one.name}="${encodeAttribute(one.value)}"`);
-    const text = `<symbol id="${encodeAttribute(id)}" viewBox="${viewBox}"${kept.join("")}>${inside(ready.source, ready.root).trim()}</symbol>`;
+    const room = box ?? { x: 0, y: 0, width: w ?? 0, height: h ?? 0 };
+    const viewBox = [room.x, room.y, room.width, room.height].map((value) => num(value)).join(" ");
+    const { before, content } = counted(ready);
+    const text = `${before}<symbol id="${encodeAttribute(id)}" viewBox="${viewBox}"${looksOf(ready)}>${drawnIn(ready, content, room)}</symbol>`;
     const [width, height] = [w ?? (box && h ? (h * box.width) / box.height : box?.width) ?? 24, h ?? (box && w ? (w * box.height) / box.width : box?.height) ?? 24];
-    symbols.push({ id, name, viewBox, width, height, markup: text });
+    symbols.push({ id, name, svg: written, viewBox, width, height, markup: text, colour: follows && colour !== "currentcolor" ? colour : "#000000" });
   }
   const used = [...spaces].filter(([name]) => symbols.some((one) => one.markup.includes(`${name.slice(6)}:`)));
   const head = `<svg xmlns="http://www.w3.org/2000/svg"${used.map(([name, value]) => ` ${name}="${encodeAttribute(value)}"`).join("")}>`;
-  return { svg: `${head}\n${symbols.map((one) => one.markup).join("\n")}\n</svg>\n`, head, symbols, skipped };
+  return { svg: `${head}\n${symbols.map((one) => one.markup).join("\n")}\n</svg>\n`, head, symbols, skipped, colourful };
 }
 
-/** One symbol as a picture of its own, drawn through the same <use> a page would write. */
-export function symbolPicture(sprite: Sprite, symbol: SpriteSymbol, color: string): string {
-  return `${sprite.head.slice(0, -1)} viewBox="${symbol.viewBox}" width="${num(symbol.width)}" height="${num(symbol.height)}" color="${color}">${symbol.markup}<use href="#${encodeAttribute(symbol.id)}"/></svg>`;
+/** One symbol as a picture of its own, drawn through the same <use> a page would write. `whole` has all the others around it, as on a page. */
+export function symbolPicture(sprite: Sprite, symbol: SpriteSymbol, { color = symbol.colour, whole = false } = {}): string {
+  const [width, height] = [num(symbol.width), num(symbol.height)];
+  const sheet = whole ? sprite.symbols.map(({ markup }) => markup).join("") : symbol.markup;
+  return `${sprite.head.slice(0, -1)} viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" color="${color}">${sheet}<use href="#${encodeAttribute(symbol.id)}"/></svg>`;
 }
 
 export type SpriteHome = "file" | "page";

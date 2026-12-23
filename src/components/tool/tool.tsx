@@ -28,7 +28,7 @@ import { useResults } from "./use-results";
 import { stopsKey, useStops } from "./use-stops";
 import { useStored } from "./use-stored";
 import { useWide } from "./use-wide";
-import { useWork } from "./use-work";
+import { PASTED, useWork } from "./use-work";
 import "./tool.css";
 
 type Panel = "steps" | "edit" | "files" | "export" | "code";
@@ -114,6 +114,7 @@ export function Tool({ first }: { first: First }) {
   const known = useMemo(() => ({ source: first.result.source, key: stopsKey(DEFAULT_SETTINGS), bytes: first.bytes }), [first]);
   const stops = useStops(item && outcome?.status === "ok" ? item.source : null, settings, engaged || !desk.sample, known);
 
+  const reason = !items.length ? t("There is nothing to download yet.") : waiting ? t("Optimising…") : t("Fix the markup in the code view first. Exports are made from the optimised result.");
   const openCode = () => {
     if (!beside) setChosen("code");
   };
@@ -131,14 +132,14 @@ export function Tool({ first }: { first: First }) {
         add(read.files);
       }),
   });
-  const pasted = (text: string) => add([{ name: "pasted.svg", text }]);
+  const pasted = (text: string) => add([{ name: PASTED, text }]);
   useEffect(() => {
     const take = (event: ClipboardEvent) => {
       if (event.defaultPrevented || event.clipboardData?.files.length || isWriting(event.target)) return;
       const text = event.clipboardData?.getData("text/plain") ?? "";
       if (!text.trim()) return;
       event.preventDefault();
-      if (looksLikeSvg(text)) add([{ name: "pasted.svg", text: normalizeInput(text) }]);
+      if (looksLikeSvg(text)) add([{ name: PASTED, text: normalizeInput(text) }]);
       else toast.error(t("That does not look like SVG markup."), { id: "paste" });
     };
     window.addEventListener("paste", take);
@@ -191,7 +192,7 @@ export function Tool({ first }: { first: First }) {
     <div className="tool" data-panel={panel ?? undefined} data-start={chosen === "start" || undefined} onPointerDownCapture={() => setEngaged(true)} onKeyDownCapture={() => setEngaged(true)}>
       {field}
       <h1 className="unseen">SVG optimiser</h1>
-      <Strip desk={desk} results={results} weight={weight} empty={!mine.length} actions={actions} onOpen={pick} />
+      <Strip desk={desk} results={results} weight={weight} idle={mine.length ? undefined : reason} actions={actions} onOpen={pick} />
       <nav className="rail" aria-label={t("Drawers")}>
         {PANELS.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" data-once className={`rail-${id}`} aria-expanded={panel === id} aria-controls={id === "code" ? undefined : "drawer"} onClick={() => setChosen(panel === id ? null : id)}>
@@ -207,7 +208,7 @@ export function Tool({ first }: { first: First }) {
             <X size={19} aria-hidden="true" />
           </button>
           {panel === "steps" ? (
-            <StepsPanel key={item ? "one" : "all"} desk={desk} steps={item ? (last?.steps ?? []) : together(ready)} left={item ? (last?.left ?? none) : none} of={item ? item.id : `all ${items.length}`} weight={weight?.after ?? 0} sources={mine.map(({ item: one }) => one.source)} waiting={waiting} />
+            <StepsPanel key={item ? "one" : "all"} desk={desk} steps={item ? (last?.steps ?? []) : together(ready)} left={(item && last?.left) || []} finer={(item && last?.finer) || 0} open={items.length > 0} of={item ? item.id : `all ${items.length}`} weight={weight?.after ?? 0} sources={mine.map(({ item: one }) => one.source)} waiting={waiting} />
           ) : panel === "edit" ? (
             item ? (
               <EditPanel key={item.id} desk={desk} item={item} />
@@ -229,13 +230,13 @@ export function Tool({ first }: { first: First }) {
               kind={kind}
               onKind={setKind}
               set={!item}
-              reason={!items.length ? t("There is nothing to download yet.") : waiting ? t("Optimising…") : t("Fix the markup in the code view first. Exports are made from the optimised result.")}
+              reason={reason}
             />
           )}
         </section>
       ) : null}
       {item ? (
-        <Bench key={item.id} desk={desk} item={item} outcome={outcome} last={last} stops={stops} looks={looks} onCode={openCode} />
+        <Bench key={item.id} desk={desk} item={item} outcome={outcome} last={last} doing={results.doing(item)} stops={stops} looks={looks} onCode={openCode} />
       ) : items.length ? (
         <SetBench desk={desk} results={results} ready={ready} broken={broken} looks={looks} look={spriteLook} onLook={setSpriteLook} />
       ) : (

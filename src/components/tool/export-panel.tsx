@@ -320,12 +320,21 @@ function ComponentExport({ files, waiting }: Drawing) {
 
 const LOSSES: Record<Loss, string> = {
   text: "Text, pictures and repeated symbols were left out.",
+  placed: "Shapes that a style moves or sizes were left out.",
   motion: "The animation was left out.",
-  clipping: "Clipping and masks were left out.",
+  clipping: "Some of the clipping was left out.",
+  masks: "Masks were left out.",
   filters: "Filters were left out.",
   patterns: "Patterns were left out.",
+  gradients: "Some round gradients look different: Android starts them all in their middle.",
   dashes: "Dashed lines became solid.",
+  strokes: "Some lines were stretched. They now have the same width all along.",
+  markers: "Arrowheads and other markers were left out.",
+  blending: "Blend modes were left out.",
+  opacity: "Overlapping shapes that are see-through together now show through each other.",
   colours: "A colour that depends on the page became black.",
+  rules: "Some rules of the style sheet were left out, for example those for a dark theme.",
+  long: "One path has more than 32,767 characters. Android's build tools refuse that.",
   nothing: "There is nothing in this file that Android can draw.",
 };
 

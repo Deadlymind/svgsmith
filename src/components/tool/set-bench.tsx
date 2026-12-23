@@ -19,6 +19,7 @@ import { Divider } from "./divider";
 import { Menu } from "./menu";
 import { useKept } from "./use-kept";
 import { useMeasured } from "./use-measured";
+import { useSpriteCheck } from "./use-sprite-check";
 import type { Results } from "./use-results";
 import type { Desk } from "./use-work";
 
@@ -46,6 +47,7 @@ function SpritePane({ ready, broken, waiting, look, onLook }: Pick<Props, "ready
   const sprite = useMemo(() => toSprite(ready.map(({ item, result }) => ({ name: item.name, svg: result.output })), look), [ready, look]);
   const sheet = home === "page" ? forPage(sprite) : sprite.svg;
   const symbol = sprite.symbols.find((one) => one.id === chosen) ?? sprite.symbols[0];
+  const bad = useSpriteCheck(sprite, waiting);
   const alone = ready.reduce((sum, { result }) => sum + result.after.raw, 0);
   return (
     <section className="code" aria-label={t("Sprite")}>
@@ -67,7 +69,7 @@ function SpritePane({ ready, broken, waiting, look, onLook }: Pick<Props, "ready
         <div className="sprite-options">
           <label className="stack">
             <span>Prefix of every id</span>
-            <TextField dir="ltr" translate="no" data-user-content="" spellCheck={false} value={look.prefix} placeholder="icon-" onValue={(prefix) => onLook({ ...look, prefix: prefix.replace(/[\s"'<>&#]/g, "") })} />
+            <TextField dir="ltr" translate="no" data-user-content="" spellCheck={false} value={look.prefix} placeholder="icon-" onValue={(prefix) => onLook({ ...look, prefix: prefix.replace(/[^\p{L}\p{N}_.:-]/gu, "") })} />
           </label>
           <label className="switch">
             <input type="checkbox" role="switch" checked={look.currentColor} onChange={(event) => onLook({ ...look, currentColor: event.currentTarget.checked })} />
@@ -86,6 +88,9 @@ function SpritePane({ ready, broken, waiting, look, onLook }: Pick<Props, "ready
           </label>
         </fieldset>
         {home === "file" && hasLinks(sprite) ? <p className="note">Some icons use gradients, clipping or filters. Chrome draws them from a separate file too. If another browser leaves them out, put the sprite inside the page.</p> : null}
+        {look.currentColor && sprite.colourful.length ? (
+          <p className="note">{plural(sprite.colourful.length, "{count} file has several colours and keeps them: {names}", "{count} files have several colours and keep them: {names}", { names: someNames(sprite.colourful) })}</p>
+        ) : null}
         <Broken names={broken} />
         {sprite.skipped.length ? (
           <p className="note bad">
@@ -119,7 +124,7 @@ function SpritePane({ ready, broken, waiting, look, onLook }: Pick<Props, "ready
               {sprite.symbols.map((one) => (
                 <li key={one.id}>
                   <button type="button" aria-pressed={one === symbol} title={one.id} onClick={() => setChosen(one.id)}>
-                    <img src={svgDataUri(symbolPicture(sprite, one, "#0b7a75"))} alt="" />
+                    <img src={svgDataUri(symbolPicture(sprite, one, { color: "#0b7a75" }))} alt="" />
                     <span data-user-content="" translate="no">
                       {one.id}
                     </span>
@@ -129,6 +134,17 @@ function SpritePane({ ready, broken, waiting, look, onLook }: Pick<Props, "ready
             </ul>
           </>
         )}
+        {symbol ? (
+          <p className={bad?.length ? "note bad" : "note"} role="status">
+            {bad === undefined
+              ? waiting
+                ? t("Optimising…")
+                : t("Comparing pixels…")
+              : bad.length
+                ? plural(bad.length, "{count} symbol does not look like its file: {names}. Use that file by itself instead.", "{count} symbols do not look like their files: {names}. Use those files by themselves instead.", { names: someNames(bad) })
+                : plural(sprite.symbols.length, "Pixel check: its symbol looks the same", "Pixel check: all {count} symbols look the same")}
+          </p>
+        ) : null}
       </div>
     </section>
   );
@@ -203,7 +219,7 @@ export function SetBench({ desk, results, ready, broken, looks, look, onLook }: 
             return (
               <li key={item.id} data-odd={notes.length > 0 || undefined}>
                 <button type="button" onClick={() => desk.show(item.id)}>
-                  <span className="family-picture">{last ? <img src={svgDataUri(last.output)} alt="" loading="lazy" /> : null}</span>
+                  <span className="family-picture" data-ink={results.ink(item) ?? undefined}>{last ? <img src={svgDataUri(last.output)} alt="" loading="lazy" /> : null}</span>
                   <span className="family-title" data-user-content="" translate="no" title={item.name}>
                     {item.name.replace(/\.svg$/i, "")}
                   </span>

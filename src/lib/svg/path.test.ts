@@ -143,6 +143,13 @@ describe("arcs", () => {
     expect(Math.abs(parts[0][2].y)).toBeCloseTo(5, 6);
   });
 
+  it("stay arcs when they get a point", () => {
+    // Over the top of a circle around (5, 0), and then a long way round one around (0, 0): 270 degrees make three arcs of 90.
+    expect(printPath(splitAfter(parsePath("M0 0A5 5 0 0 1 10 0").segments, { outline: 0, node: 0 }), 2)).toBe("M0 0A5 5 0 0 1 5-5 5 5 0 0 1 10 0");
+    expect(printPath(splitAfter(parsePath("M5 0A5 5 0 1 1 0-5").segments, { outline: 0, node: 0 }), 2)).toBe("M5 0A5 5 0 0 1 0 5 5 5 0 0 1-5 0 5 5 0 0 1 0-5");
+    expect(printPath(splitAfter(parsePath("M0 0A0 5 0 0 1 10 0").segments, { outline: 0, node: 0 }), 2)).toBe("M0 0 5 0 10 0");
+  });
+
   it("turns every command into lines and curves", () => {
     expect(toCubics(parsePath("M0 0H5Q5 5 0 5A1 1 0 0 1 0 0z").segments).map((one) => one.kind).join("")).toMatch(/^MLCC+Z$/);
   });

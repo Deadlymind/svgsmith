@@ -21,6 +21,8 @@ describe("data URIs", () => {
 
   it("keep the blanks between words", () => {
     expect(decodeURIComponent(toUrlEncoded("<text>a <tspan>b</tspan> <tspan>c</tspan></text>"))).toContain("</tspan> <tspan>");
+    expect(decodeURIComponent(toUrlEncoded("<text xml:space='preserve'>a  b</text>"))).toContain("a  b");
+    expect(decodeURIComponent(toUrlEncoded("<foreignObject><pre>a\n  b</pre></foreignObject>"))).toContain("a\n  b");
   });
 });
 

@@ -33,7 +33,9 @@ export default Anvil;
     const out = toComponent(source, "react", options({ currentColor: true, emSize: true, typescript: false, spreadProps: false }));
     expect(out).toContain('<path fill="#fff"');
     expect(out).toContain('style={{ fill: "currentColor", stroke: "none" }}');
-    expect(out).toContain('      fill="currentColor"\n      width="1em"\n      height="1em"\n    >');
+    expect(out).toContain('      fill="currentColor"\n      viewBox="0 0 4 4"\n      width="1em"\n      height="1em"\n    >');
+    // What says nothing in a mask is black there, and black hides.
+    expect(out).toContain('<mask fill="#000" id="m">');
     expect(out).toContain("export function Anvil() {");
   });
 
@@ -44,7 +46,47 @@ export default Anvil;
   it("keeps blanks between words", () => {
     const out = toComponent('<svg><text x="1">Every <tspan>point</tspan> counts {1}</text><style>.a{fill:`x`}</style></svg>', "react", options());
     expect(out).toContain('<text x="1">Every <tspan>point</tspan>{" counts {1}"}</text>');
-    expect(out).toContain("{`.a{fill:\\`x\\`}`}");
+    expect(out).toContain("{`.Anvil-a{fill:\\`x\\`}`}");
+  });
+
+  const jsx = (body: string, root = "") => toComponent(`<svg xmlns="http://www.w3.org/2000/svg"${root}>${body}</svg>`, "react", options({ typescript: false, spreadProps: false }));
+
+  it("never shares a name with another one on the page", () => {
+    const out = jsx('<style>path{r:1}.b{fill:url(#a)}</style><linearGradient id="a"/><path class="b" fill="url(#a)" d="M0 0"/><g id="logo"/>');
+    expect(out).toContain('<svg xmlns="http://www.w3.org/2000/svg" data-svg="Anvil">');
+    expect(out).toContain('{`:where([data-svg="Anvil"]) path{r:1}.Anvil-b{fill:url(#Anvil-a)}`}');
+    expect(out).toContain('<linearGradient id="Anvil-a" />');
+    expect(out).toContain('<path className="Anvil-b" fill="url(#Anvil-a)" d="M0 0" />');
+    // Nothing in the file asks for this one, so it is there for somebody else.
+    expect(out).toContain('<g id="logo" />');
+  });
+
+  it("says what React's types do not know in another way", () => {
+    expect(jsx('<g transform-origin="1 -2.5 " style="--a: 1; fill: url(data:a;b); -inkscape-stroke: none" tabindex="0"/>')).toContain('      <g\n        tabIndex={0}\n        style={{ ...{ "--a": "1" }, transformOrigin: "1px -2.5px", fill: "url(data:a;b)" }}\n      />');
+    expect(jsx('<path stroke-linecap="null" stroke-linejoin="round" side="left"/>')).toContain('<path strokeLinejoin="round" {...{ strokeLinecap: "null", side: "left" }} />');
+    expect(jsx('<a href="#x" stroke-width="2" rel="me"><g/></a>')).toContain('<a href="#x" rel="me" {...{ strokeWidth: "2" }}>');
+  });
+
+  it("takes HTML as it is", () => {
+    const html = '<foreignObject width="9"><div xmlns="http://www.w3.org/1999/xhtml" class="a"><b>One</b> <i>two</i><br/><input checked="checked"/><p/><style>a &gt; b{}</style></div></foreignObject>';
+    expect(jsx(html)).toContain('__html: "<div class=\\"a\\"><b>One</b> <i>two</i><br><input checked=\\"checked\\"><p></p><style>:where([data-svg=\\"Anvil\\"]) a > b{}</style></div>" }}');
+  });
+
+  it("does not let a file reach for what only React may use", () => {
+    expect(jsx('<g dangerouslySetInnerHTML="x" ref="y" key="z" id="i"/>')).toContain('<g id="i" />');
+  });
+});
+
+describe("blanks that count", () => {
+  const source = '<svg xmlns="http://www.w3.org/2000/svg"><text xml:space="preserve">a  b <tspan> c</tspan></text><text><tspan>d </tspan><tspan>e</tspan></text></svg>';
+  it.each([
+    ["react", '<text xmlSpace="preserve">{"a  b "}<tspan>{" c"}</tspan></text>', "<text><tspan>d </tspan><tspan>e</tspan></text>"],
+    ["vue", '<text xml:space="preserve">{{ "a  b " }}<tspan>{{ " c" }}</tspan></text>', "<text><tspan>d </tspan><tspan>e</tspan></text>"],
+    ["svelte", '<text xml:space="preserve">{"a  b "}<tspan>{" c"}</tspan></text>', '<text><tspan>{"d "}</tspan><tspan>e</tspan></text>'],
+  ] as const)("stay in %s", (framework, exact, plain) => {
+    const out = toComponent(source, framework, options());
+    expect(out).toContain(exact);
+    expect(out).toContain(plain);
   });
 });
 
@@ -63,10 +105,10 @@ describe("Vue and Svelte components", () => {
   it("do not take braces and styles for their own", () => {
     const source = '<svg><style>.a{fill:red}</style><text data-a="{b}">{{ c }}</text></svg>';
     const vue = toComponent(source, "vue", options());
-    expect(vue).toContain(`<component :is="'style'">\n      {{ ".a{fill:red}" }}\n    </component>`);
+    expect(vue).toContain(`<component :is="'style'">\n      {{ ".Anvil-a{fill:red}" }}\n    </component>`);
     expect(vue).toContain(`<text data-a="{b}">{{ '{{' }} c }}</text>`);
     const svelte = toComponent(source, "svelte", options({ spreadProps: false }));
-    expect(svelte).toContain("  <style>\n    .a{fill:red}\n  </style>");
+    expect(svelte).toContain("  <style>\n    .Anvil-a{fill:red}\n  </style>");
     expect(svelte).toContain('<text data-a="{"{"}b{"}"}">{"{"}{"{"} c {"}"}{"}"}</text>');
   });
 });
