@@ -122,11 +122,9 @@ export function useWork(first: { name: string; source: string }): Desk {
   useEffect(() => {
     if (!ready || settled.current) return;
     settled.current = true;
-    // Without a draft the settings of the last visit still count.
-    amend((now) => {
-      const settings = loadSettings();
-      return untouched(now, opening) && JSON.stringify(settings) !== JSON.stringify(now.settings) ? { ...now, settings } : now;
-    });
+    // Without work of one's own the settings of the last visit still count. They are read before those of a draft are written over them.
+    const settings = loadSettings();
+    amend((now) => (untouched(now, opening) && JSON.stringify(settings) !== JSON.stringify(now.settings) ? { ...now, settings } : now));
   }, [ready, amend, opening]);
   useEffect(() => {
     if (!ready || !early.length) return;

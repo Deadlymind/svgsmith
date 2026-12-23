@@ -295,6 +295,26 @@ test("a change that is undone faster than it was worked out does not come back",
   await expect(page.getByText(/decimals? (is|are) enough/)).toHaveCount(0);
 });
 
+test("settings stay as they were left, also over the drawing the page opens with", async ({ page }) => {
+  await tool.open(page);
+  const slider = page.getByRole("slider", { name: "Decimals" });
+  // A change that is taken back again: from now on even the opening drawing is kept as work.
+  await page.getByRole("application").focus();
+  await page.keyboard.press("PageDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+  await page.keyboard.press("Control+z");
+  await settle(page, 1200);
+  await tool.open(page);
+  await expect(slider).toHaveValue("3");
+  await slider.press("ArrowRight");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("5");
+  await settle(page, 1200);
+  await tool.open(page);
+  await expect(slider).toHaveValue("5");
+});
+
 test("a drag is one step, whichever way it begins and whatever is pressed in the middle of it", async ({ page }) => {
   await tool.open(page);
   const name = page.getByRole("textbox", { name: "Name of the file" });
