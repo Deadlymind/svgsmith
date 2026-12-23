@@ -68,6 +68,10 @@ type Props = {
   waiting: boolean;
 };
 
+/** What a search or a trial was begun with. Its answer says nothing about anything else. */
+type About = { settings: Settings; sources: readonly string[] };
+const alike = (one: About, two: About): boolean => one.settings === two.settings && one.sources.length === two.sources.length && one.sources.every((source, index) => source === two.sources[index]);
+
 export function StepsPanel({ desk, steps, left, finer, open, of, weight, sources, waiting }: Props) {
   const { settings } = desk.work;
   const [memory, setMemory] = useState<Memory>(() => remember({ of: "", order: [], saved: {} }, of, steps));
@@ -75,14 +79,18 @@ export function StepsPanel({ desk, steps, left, finer, open, of, weight, sources
   if (next !== memory) setMemory(next);
   const [explain, setExplain] = useState(false);
   const [search, setSearch] = useState<number | null>(null);
-  const [trial, setTrial] = useState<{ settings: Settings; sources: readonly string[]; busy: boolean; found: Record<string, Trial> } | null>(null);
-  const alive = useRef(true);
+  const [trial, setTrial] = useState<(About & { busy: boolean; found: Record<string, Trial> }) | null>(null);
+  /** What is on the bench at the moment. Null once the panel is gone. */
+  const now = useRef<About | null>(null);
   useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+    now.current = { settings, sources };
+  });
+  useEffect(
+    () => () => {
+      now.current = null;
+    },
+    [],
+  );
 
   const turn = (id: string, on: boolean) => {
     if (id === "clean") desk.set({ sanitize: on });
@@ -98,42 +106,46 @@ export function StepsPanel({ desk, steps, left, finer, open, of, weight, sources
   const idle = PLUGINS.filter(({ id }) => settings.plugins[id] && !kept.has(id) && !worked.includes(id));
   const off = PLUGINS.filter(({ id }) => !settings.plugins[id] && !worked.includes(id));
   const most = Math.max(1, ...worked.map((id) => Math.abs(next.saved[id])));
-  const now = Object.fromEntries(steps.map(({ id, saved }) => [id, saved]));
+  const savings = Object.fromEntries(steps.map(({ id, saved }) => [id, saved]));
   const preset = matchingPreset(settings);
   const usual = preset === "default" && settings.sanitize && !settings.pretty;
-  const tried = trial && trial.settings === settings && trial.sources.length === sources.length && trial.sources.every((source, index) => source === sources[index]) ? trial : null;
+  const about = { settings, sources };
+  const wanted = () => now.current !== null && alike(now.current, about);
+  const tried = trial && alike(trial, about) ? trial : null;
 
   const lightest = async () => {
-    const started = settings;
     setSearch(0);
-    const found = await findLightest(sources, started, () => alive.current, setSearch);
-    if (!alive.current) return;
+    const found = await findLightest(sources, settings, wanted, setSearch);
     setSearch(null);
+    // Whoever changed something in the meantime has decided otherwise.
+    if (!wanted()) return;
     if (found === null) {
       toast(t("Even with 8 decimals some pixels change. A step other than the rounding does that."));
       return;
     }
     desk.set({ precision: found });
-    toast.success(plural(found, "{count} decimal is enough: no pixel changes visibly.", "{count} decimals are enough: no pixel changes visibly."), found === started.precision ? undefined : { action: { label: t("Undo"), onClick: desk.history.undo } });
+    toast.success(plural(found, "{count} decimal is enough: no pixel changes visibly.", "{count} decimals are enough: no pixel changes visibly."), found === settings.precision ? undefined : { action: { label: t("Undo"), onClick: desk.history.undo } });
   };
   const tryOut = async () => {
     const found: Record<string, Trial> = {};
-    const about = { settings, sources };
+    // Only what this search began is changed by it. There may be a newer one by then.
+    const tell = (busy: boolean) => setTrial((last) => (last && alike(last, about) ? { ...about, busy, found: { ...found } } : last));
     setTrial({ ...about, busy: true, found });
     for (const { id } of off) {
       let [bytes, changes] = [0, false];
       for (const source of sources) {
-        const outcome = await inBackground(source, { ...settings, plugins: { ...settings.plugins, [id]: true } }, () => alive.current);
-        if (!alive.current) return;
+        const outcome = await inBackground(source, { ...settings, plugins: { ...settings.plugins, [id]: true } }, wanted);
+        // Broken off, and forgotten: whoever comes back to these settings can begin again.
+        if (!wanted()) return setTrial((last) => (last && alike(last, about) ? null : last));
         if (outcome?.status !== "ok") continue;
         bytes += outcome.after.raw;
         const diff = await difference(source, outcome.output);
         if (diff && !looksSame(diff)) changes = true;
       }
       found[id] = { saved: weight - bytes, changes };
-      setTrial({ ...about, busy: true, found: { ...found } });
+      tell(true);
     }
-    setTrial({ ...about, busy: false, found });
+    tell(false);
   };
 
   const row = (id: string, value: string | null, share: number, more?: string) => {
@@ -183,7 +195,7 @@ export function StepsPanel({ desk, steps, left, finer, open, of, weight, sources
         </button>
       </div>
       {worked.length ? (
-        <ul className="steps-list">{worked.map((id) => row(id, isOn(id, settings) ? signed(now[id] ?? 0) : t("off, was {bytes}", { bytes: signed(next.saved[id]) }), isOn(id, settings) ? Math.abs(now[id] ?? 0) / most : 0))}</ul>
+        <ul className="steps-list">{worked.map((id) => row(id, isOn(id, settings) ? signed(savings[id] ?? 0) : t("off, was {bytes}", { bytes: signed(next.saved[id]) }), isOn(id, settings) ? Math.abs(savings[id] ?? 0) / most : 0))}</ul>
       ) : (
         <p className="note">{sources.length ? t("Nothing to take off: this file is as short as these steps can make it.") : open && waiting ? t("Optimising…") : t("Open a file to see what each step saves in it.")}</p>
       )}

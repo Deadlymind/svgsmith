@@ -1,6 +1,6 @@
 "use client";
 import { Crop, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { NumberField } from "@/components/parts/number-field";
@@ -117,6 +117,14 @@ export function EditPanel({ desk, item }: Props) {
   const [how, setHow] = useState<"multiply" | "set">("multiply");
   const [factor, setFactor] = useState(1.5);
   const [measuring, setMeasuring] = useState(false);
+  /** The markup on the bench at the moment. Null once the panel is gone. */
+  const now = useRef<string | null>(null);
+  useEffect(() => {
+    now.current = source;
+    return () => {
+      now.current = null;
+    };
+  }, [source]);
   const id = useId();
 
   /** Makes a change, and says so when it cannot be made or changes nothing. */
@@ -135,6 +143,8 @@ export function EditPanel({ desk, item }: Props) {
     try {
       const drawing = readDrawing(source);
       const bounds = snapBox(await contentBounds(source), drawing && boundsOf(drawing));
+      // A large file takes a moment to measure. By then another one may be on the bench, or this one has been changed.
+      if (now.current !== source) return;
       const [width, height] = [bounds.width, bounds.height].map((value) => num(value, 4 + finerBy(bounds.width, bounds.height)));
       attempt(() => setViewBox(source, bounds), t("viewBox cropped to {width} × {height}", { width, height }), traitsOf(source).moving ? t("Measured at rest: look whether the animation still has room.") : undefined);
     } catch (error) {

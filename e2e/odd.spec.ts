@@ -246,6 +246,7 @@ test("a point added on a round line leaves the line as round as it was", async (
 });
 
 test("a change that is undone faster than it was worked out does not come back", async ({ page }) => {
+  test.setTimeout(150_000);
   // Counts what the optimiser has finished, so that the test knows when the answer nobody wants any more is there.
   await page.addInitScript(() => {
     const counted = window as unknown as { finished: number; Worker: typeof Worker };
@@ -281,6 +282,53 @@ test("a change that is undone faster than it was worked out does not come back",
   await expect(busy).toHaveAttribute("aria-busy", "false");
   expect(await tool.weight(page)).toBe(weight);
   await expect(verdict(page)).toHaveAttribute("data-verdict", "same");
+
+  // A search that takes long gives way to whoever moves the ruler in the meantime.
+  const slider = page.getByRole("slider", { name: "Decimals" });
+  const chosen = Number(await slider.inputValue()) + 1;
+  await page.getByRole("button", { name: "Find the fewest decimals" }).click();
+  await expect(page.getByRole("button", { name: /^Trying \d decimals?/ })).toBeVisible();
+  await slider.press("ArrowRight");
+  await expect(page.getByRole("button", { name: "Find the fewest decimals" })).toBeEnabled({ timeout: 40_000 });
+  await settle(page, 600);
+  await expect(slider).toHaveValue(String(chosen));
+  await expect(page.getByText(/decimals? (is|are) enough/)).toHaveCount(0);
+});
+
+test("a crop that takes a moment is not written into the file opened after it", async ({ page }) => {
+  // While `slow` is set, drawings take as long to read as in a file of several megabytes.
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLImageElement.prototype, "onload", {
+      set(this: HTMLImageElement, then: () => void) {
+        this.addEventListener("load", () => setTimeout(then, (window as unknown as { slow?: boolean }).slow ? 1200 : 0));
+      },
+    });
+  });
+  const [first, second] = [svg('<path fill="#0b7a75" d="M8 8h8v8H8z"/>'), svg('<path fill="#d9480f" d="M4 4h16v9H4z"/>')];
+  const change = async (name: string) => {
+    await page.getByRole("button", { name: "Switch to another file" }).click();
+    await page.locator(".menu:popover-open").getByRole("button", { name }).click();
+    await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue(name);
+  };
+  const source = async (name: string) => {
+    await page.getByRole("radio", { name: "Source" }).check();
+    return page.getByRole("textbox", { name: `Source of ${name}` });
+  };
+  await tool.open(page);
+  await tool.give(page, { "first.svg": first, "second.svg": second });
+  await change("first.svg");
+  await tool.drawer(page, "Edit");
+  const crop = page.locator(".drawer").getByRole("button", { name: "Crop to content" });
+  await page.evaluate(() => Object.assign(window, { slow: true }));
+  await crop.click();
+  await change("second.svg");
+  await page.waitForTimeout(2000);
+  await expect(await source("second.svg")).toHaveValue(second);
+  await change("first.svg");
+  await expect(await source("first.svg")).toHaveValue(first);
+  // Whoever waits gets it.
+  await crop.click();
+  await expect(await source("first.svg")).toHaveValue(/viewBox="8 8 8 8"/);
 });
 
 test("moving the ruler does not cost the weights at its other stops", async ({ page }) => {
