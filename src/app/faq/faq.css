@@ -12,7 +12,7 @@
 .faq-side h1 {
   font-size: clamp(36px, 4.2vw, 64px);
   /* "Datenschutzerklärung" on a phone */
-  hyphens: auto;
+  hyphens: manual;
   hyphenate-limit-chars: 13 5 5;
   overflow-wrap: anywhere;
 }
