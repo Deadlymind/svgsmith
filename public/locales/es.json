@@ -278,7 +278,6 @@
   "Samples": "Ejemplos",
   "Saved": "Ahorro",
   "Scale": "Escala",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Elementos script, documentos incrustados (iframe, object y embed, etc.), todos los manejadores como onload y onclick, enlaces javascript:, imágenes y destinos <use> externos, reglas CSS @import, valores url() no locales, declaraciones de entidades DOCTYPE e instrucciones de procesamiento de hojas de estilo. Se conservan mapas de bits incrustados, referencias a ID internos y enlaces web normales.",
   "Script stripping is off: the output keeps any scripts and external references": "Eliminación desactivada. Se conservan los scripts y referencias externas",
   "Scripts inside": "Contiene scripts",
   "Set to": "Fijar en",
@@ -787,5 +786,6 @@
   "{count} links": "{count} enlaces",
   "{count} title": "{count} título",
   "{count} titles": "{count} títulos",
-  "For an app that can be installed, add these entries to its manifest file:": "Para una app instalable, añade estas entradas a su archivo manifest:"
+  "For an app that can be installed, add these entries to its manifest file:": "Para una app instalable, añade estas entradas a su archivo manifest:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Elementos script, documentos incrustados (iframe, object y embed, etc.), todos los manejadores como onload y onclick, enlaces javascript:, imágenes y destinos <use> externos, reglas CSS @import, valores url() no locales, y hojas de estilo y entidades DOCTYPE que vienen de otros archivos. Se conservan mapas de bits incrustados, referencias a ID internos y enlaces web normales."
 }

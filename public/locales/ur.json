@@ -278,7 +278,6 @@
   "Samples": "نمونے",
   "Saved": "بچت",
   "Scale": "پیمانہ",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "اسکرپٹ عناصر اور شامل دستاویزات (جیسے iframe, object اور embed)، onload اور onclick جیسے تمام ایونٹ ہینڈلر، javascript: لنک، بیرونی تصاویر اور <use> اہداف، CSS @import قواعد، غیر مقامی url() قدریں، DOCTYPE اعلانات اور اسٹائل شیٹ پروسیسنگ ہدایات ہٹاتا ہے۔ شامل بٹ میپ، فائل کے اندر کی ID کے حوالے اور عام ویب لنک برقرار رہتے ہیں۔",
   "Script stripping is off: the output keeps any scripts and external references": "صفائی بند ہے۔ اسکرپٹ اور بیرونی حوالے نتیجے میں رہیں گے",
   "Scripts inside": "اسکرپٹس شامل ہیں",
   "Set to": "قدر مقرر کریں",
@@ -787,5 +786,6 @@
   "{count} links": "{count} لنکس",
   "{count} title": "{count} عنوان",
   "{count} titles": "{count} عنوانات",
-  "For an app that can be installed, add these entries to its manifest file:": "انسٹال ہو سکنے والی ایپ کے لیے، یہ اندراجات اس کی manifest فائل میں شامل کریں:"
+  "For an app that can be installed, add these entries to its manifest file:": "انسٹال ہو سکنے والی ایپ کے لیے، یہ اندراجات اس کی manifest فائل میں شامل کریں:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "اسکرپٹ عناصر اور شامل دستاویزات (جیسے iframe, object اور embed)، onload اور onclick جیسے تمام ایونٹ ہینڈلر، javascript: لنک، بیرونی تصاویر اور <use> اہداف، CSS @import قواعد، غیر مقامی url() قدریں، اور دوسری فائلوں سے آنے والی اسٹائل شیٹس اور DOCTYPE اینٹٹیز ہٹاتا ہے۔ شامل بٹ میپ، فائل کے اندر کی ID کے حوالے اور عام ویب لنک برقرار رہتے ہیں۔"
 }

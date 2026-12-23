@@ -278,7 +278,6 @@
   "Samples": "أمثلة",
   "Saved": "التوفير",
   "Scale": "المقياس",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "عناصر script والمستندات المضمّنة مثل iframe, object وembed وكل معالجات الأحداث مثل onload وonclick وروابط javascript: والصور وأهداف <use> الخارجية وقواعد CSS @import وقيم url() غير المحلية وإعلانات كيانات DOCTYPE وتعليمات معالجة أوراق الأنماط. تبقى الصور النقطية المضمّنة والمراجع إلى المعرّفات الداخلية وروابط الويب العادية.",
   "Script stripping is off: the output keeps any scripts and external references": "الإزالة معطّلة. يحتفظ الناتج بالنصوص البرمجية والمراجع الخارجية",
   "Scripts inside": "يحتوي على نصوص برمجية",
   "Set to": "تعيين إلى",
@@ -787,5 +786,6 @@
   "{count} links": "{count} رابط||two=رابطان||few={count} روابط||many={count} رابطًا",
   "{count} title": "{count} عنوان",
   "{count} titles": "{count} عنوان||two=عنوانان||few={count} عناوين||many={count} عنوانًا",
-  "For an app that can be installed, add these entries to its manifest file:": "للتطبيق القابل للتثبيت، أضف هذه المدخلات إلى ملف manifest الخاص به:"
+  "For an app that can be installed, add these entries to its manifest file:": "للتطبيق القابل للتثبيت، أضف هذه المدخلات إلى ملف manifest الخاص به:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "عناصر script والمستندات المضمّنة مثل iframe, object وembed وكل معالجات الأحداث مثل onload وonclick وروابط javascript: والصور وأهداف <use> الخارجية وقواعد CSS @import وقيم url() غير المحلية وأوراق الأنماط وكيانات DOCTYPE القادمة من ملفات أخرى. تبقى الصور النقطية المضمّنة والمراجع إلى المعرّفات الداخلية وروابط الويب العادية."
 }

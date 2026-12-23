@@ -278,7 +278,6 @@
   "Samples": "Esempi",
   "Saved": "Risparmio",
   "Scale": "Scala",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Elementi script e documenti incorporati (iframe, object e embed e simili), tutti i gestori come onload e onclick, link javascript:, immagini e destinazioni <use> esterne, regole CSS @import, valori url() non locali, dichiarazioni di entità DOCTYPE e istruzioni di elaborazione dei fogli di stile. Restano le bitmap incorporate, i riferimenti a ID interni e i normali link web.",
   "Script stripping is off: the output keeps any scripts and external references": "Rimozione disattivata. Script e riferimenti esterni restano nel risultato",
   "Scripts inside": "Contiene script",
   "Set to": "Imposta su",
@@ -787,5 +786,6 @@
   "{count} links": "{count} link",
   "{count} title": "{count} titolo",
   "{count} titles": "{count} titoli",
-  "For an app that can be installed, add these entries to its manifest file:": "Per un’app installabile, aggiungi queste voci al suo file manifest:"
+  "For an app that can be installed, add these entries to its manifest file:": "Per un’app installabile, aggiungi queste voci al suo file manifest:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Elementi script e documenti incorporati (iframe, object e embed e simili), tutti i gestori come onload e onclick, link javascript:, immagini e destinazioni <use> esterne, regole CSS @import, valori url() non locali, oltre a fogli di stile ed entità DOCTYPE che provengono da altri file. Restano le bitmap incorporate, i riferimenti a ID interni e i normali link web."
 }

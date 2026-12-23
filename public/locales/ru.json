@@ -278,7 +278,6 @@
   "Samples": "Примеры",
   "Saved": "Экономия",
   "Scale": "Масштаб",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Скрипты и встроенные документы (iframe, object и embed и подобные), все обработчики событий вроде onload и onclick, ссылки javascript:, внешние изображения и цели <use>, правила CSS @import, внешние значения url(), объявления сущностей DOCTYPE и инструкции обработки таблиц стилей. Сохраняются встроенные растровые изображения, ссылки на внутренние ID и обычные веб-ссылки.",
   "Script stripping is off: the output keeps any scripts and external references": "Очистка отключена. Скрипты и внешние ссылки останутся в файле",
   "Scripts inside": "Есть скрипты",
   "Set to": "Задать",
@@ -787,5 +786,6 @@
   "{count} links": "{count} ссылок||few={count} ссылки",
   "{count} title": "{count} заголовок",
   "{count} titles": "{count} заголовков||few={count} заголовка",
-  "For an app that can be installed, add these entries to its manifest file:": "Для устанавливаемого приложения добавьте эти записи в файл manifest:"
+  "For an app that can be installed, add these entries to its manifest file:": "Для устанавливаемого приложения добавьте эти записи в файл manifest:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Скрипты и встроенные документы (iframe, object и embed и подобные), все обработчики событий вроде onload и onclick, ссылки javascript:, внешние изображения и цели <use>, правила CSS @import, внешние значения url(), а также таблицы стилей и сущности DOCTYPE из других файлов. Сохраняются встроенные растровые изображения, ссылки на внутренние ID и обычные веб-ссылки."
 }

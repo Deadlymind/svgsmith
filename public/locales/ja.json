@@ -278,7 +278,6 @@
   "Samples": "サンプル",
   "Saved": "削減率",
   "Scale": "倍率",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "スクリプト要素と埋め込み文書（iframe、object、embed など）、onload や onclick などすべてのイベントハンドラー属性、javascript: リンク、外部画像と <use> の外部参照先、CSS の @import ルール、外部を指す url()、DOCTYPE の実体宣言、スタイルシートの処理命令を削除します。埋め込みビットマップ、ファイル内の ID 参照、通常のウェブリンクは保持します。",
   "Script stripping is off: the output keeps any scripts and external references": "削除が無効です。出力にスクリプトと外部参照が残ります",
   "Scripts inside": "スクリプトを含む",
   "Set to": "値を指定",
@@ -445,8 +444,8 @@
   "Point at {x}, {y}": "ポイントの位置 {x}、{y}",
   "{total} point": "{total} ポイント",
   "{total} points": "{total} ポイント",
-  "{total} changed pixel": "変化したピクセル {total}",
-  "{total} changed pixels": "変化したピクセル {total}",
+  "{total} changed pixel": "{total} ピクセル変化",
+  "{total} changed pixels": "{total} ピクセル変化",
   "Nothing to undo": "元に戻す操作はありません",
   "{change} against the {bytes} bytes of the export": "書き出したままの {bytes} バイトと比べて {change}",
   "Decimals": "小数の桁数",
@@ -787,5 +786,6 @@
   "{count} links": "リンク {count} 件",
   "{count} title": "タイトル {count} 件",
   "{count} titles": "タイトル {count} 件",
-  "For an app that can be installed, add these entries to its manifest file:": "インストール可能なアプリの場合は、次の項目をマニフェストファイルに追加してください："
+  "For an app that can be installed, add these entries to its manifest file:": "インストール可能なアプリの場合は、次の項目をマニフェストファイルに追加してください：",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "スクリプト要素と埋め込み文書（iframe、object、embed など）、onload や onclick などすべてのイベントハンドラー属性、javascript: リンク、外部画像と <use> の外部参照先、CSS の @import ルール、外部を指す url()、ほかのファイルから読み込むスタイルシートと DOCTYPE の実体を削除します。埋め込みビットマップ、ファイル内の ID 参照、通常のウェブリンクは保持します。"
 }

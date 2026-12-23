@@ -278,7 +278,6 @@
   "Samples": "নমুনা",
   "Saved": "সাশ্রয়",
   "Scale": "স্কেল",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "স্ক্রিপ্ট ও এমবেড করা নথি (iframe, object ও embed ইত্যাদি), onload ও onclick-এর মতো সব ইভেন্ট হ্যান্ডলার, javascript: লিংক, বাইরের ছবি ও <use> লক্ষ্য, CSS @import নিয়ম, বাইরের url() মান, DOCTYPE এনটিটি ঘোষণা ও স্টাইলশিট প্রক্রিয়াকরণের নির্দেশ সরায়। এমবেড করা বিটম্যাপ, ফাইলের ভেতরের ID-র রেফারেন্স ও সাধারণ ওয়েব লিংক রাখা হয়।",
   "Script stripping is off: the output keeps any scripts and external references": "অপসারণ বন্ধ। স্ক্রিপ্ট ও বাইরের রেফারেন্স আউটপুটে থাকবে",
   "Scripts inside": "স্ক্রিপ্ট আছে",
   "Set to": "মান নির্ধারণ করুন",
@@ -787,5 +786,6 @@
   "{count} links": "{count}টি লিংক",
   "{count} title": "{count}টি শিরোনাম",
   "{count} titles": "{count}টি শিরোনাম",
-  "For an app that can be installed, add these entries to its manifest file:": "ইনস্টলযোগ্য অ্যাপের জন্য এর manifest ফাইলে এই এন্ট্রিগুলো যোগ করুন:"
+  "For an app that can be installed, add these entries to its manifest file:": "ইনস্টলযোগ্য অ্যাপের জন্য এর manifest ফাইলে এই এন্ট্রিগুলো যোগ করুন:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "স্ক্রিপ্ট ও এমবেড করা নথি (iframe, object ও embed ইত্যাদি), onload ও onclick-এর মতো সব ইভেন্ট হ্যান্ডলার, javascript: লিংক, বাইরের ছবি ও <use> লক্ষ্য, CSS @import নিয়ম, বাইরের url() মান এবং অন্য ফাইল থেকে আসা স্টাইলশিট ও DOCTYPE এনটিটি সরায়। এমবেড করা বিটম্যাপ, ফাইলের ভেতরের ID-র রেফারেন্স ও সাধারণ ওয়েব লিংক রাখা হয়।"
 }

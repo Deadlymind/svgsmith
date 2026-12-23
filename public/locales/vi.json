@@ -278,7 +278,6 @@
   "Samples": "Tệp mẫu",
   "Saved": "Tiết kiệm",
   "Scale": "Tỉ lệ",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Phần tử tập lệnh và tài liệu nhúng (như iframe, object và embed), mọi thuộc tính xử lý sự kiện như onload và onclick, liên kết javascript:, ảnh và đích <use> bên ngoài, quy tắc CSS @import, giá trị url() ngoài tệp, khai báo thực thể DOCTYPE và chỉ thị xử lý biểu định kiểu. Giữ lại ảnh bitmap nhúng, tham chiếu đến ID nội bộ và liên kết web thông thường.",
   "Script stripping is off: the output keeps any scripts and external references": "Đã tắt xóa tập lệnh. Tập lệnh và tham chiếu bên ngoài sẽ được giữ lại",
   "Scripts inside": "Có chứa mã lệnh",
   "Set to": "Đặt thành",
@@ -787,5 +786,6 @@
   "{count} links": "{count} liên kết",
   "{count} title": "{count} tiêu đề",
   "{count} titles": "{count} tiêu đề",
-  "For an app that can be installed, add these entries to its manifest file:": "Với ứng dụng cài đặt được, hãy thêm các mục này vào tệp manifest:"
+  "For an app that can be installed, add these entries to its manifest file:": "Với ứng dụng cài đặt được, hãy thêm các mục này vào tệp manifest:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Phần tử tập lệnh và tài liệu nhúng (như iframe, object và embed), mọi thuộc tính xử lý sự kiện như onload và onclick, liên kết javascript:, ảnh và đích <use> bên ngoài, quy tắc CSS @import, giá trị url() ngoài tệp, cùng biểu định kiểu và thực thể DOCTYPE lấy từ tệp khác. Giữ lại ảnh bitmap nhúng, tham chiếu đến ID nội bộ và liên kết web thông thường."
 }

@@ -278,7 +278,6 @@
   "Samples": "예제",
   "Saved": "절감률",
   "Scale": "배율",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "스크립트 요소와 삽입 문서(iframe, object 및 embed 등), onload와 onclick 같은 모든 이벤트 처리기 속성, javascript: 링크, 외부 이미지와 <use> 대상, CSS @import 규칙과 외부 url() 값, DOCTYPE 엔터티 선언, 스타일시트 처리 명령을 제거합니다. 삽입된 비트맵, 파일 내부 ID 참조, 일반 웹 링크는 유지합니다.",
   "Script stripping is off: the output keeps any scripts and external references": "제거 기능이 꺼져 있어 출력에 스크립트와 외부 참조가 남습니다",
   "Scripts inside": "스크립트 포함",
   "Set to": "값 지정",
@@ -443,10 +442,10 @@
   "Optimised markup": "최적화된 코드",
   "Page Up and Page Down choose a point, the arrow keys move it, Delete removes it.": "Page Up과 Page Down으로 점을 선택하고, 화살표 키로 옮기고, Delete 키로 삭제합니다.",
   "Point at {x}, {y}": "점 위치 {x}, {y}",
-  "{total} point": "점 {total}개",
-  "{total} points": "점 {total}개",
-  "{total} changed pixel": "변경된 픽셀 {total}개",
-  "{total} changed pixels": "변경된 픽셀 {total}개",
+  "{total} point": "{total} 점",
+  "{total} points": "{total} 점",
+  "{total} changed pixel": "{total} 픽셀 변경됨",
+  "{total} changed pixels": "{total} 픽셀 변경됨",
   "Nothing to undo": "취소할 작업이 없습니다",
   "{change} against the {bytes} bytes of the export": "내보낸 원본 {bytes}바이트 대비 {change}",
   "Decimals": "소수 자릿수",
@@ -787,5 +786,6 @@
   "{count} links": "링크 {count}개",
   "{count} title": "제목 {count}개",
   "{count} titles": "제목 {count}개",
-  "For an app that can be installed, add these entries to its manifest file:": "설치할 수 있는 앱이라면 다음 항목을 매니페스트 파일에 추가하세요:"
+  "For an app that can be installed, add these entries to its manifest file:": "설치할 수 있는 앱이라면 다음 항목을 매니페스트 파일에 추가하세요:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "스크립트 요소와 삽입 문서(iframe, object 및 embed 등), onload와 onclick 같은 모든 이벤트 처리기 속성, javascript: 링크, 외부 이미지와 <use> 대상, CSS @import 규칙과 외부 url() 값, 다른 파일에서 가져오는 스타일시트와 DOCTYPE 엔터티를 제거합니다. 삽입된 비트맵, 파일 내부 ID 참조, 일반 웹 링크는 유지합니다."
 }

@@ -278,7 +278,6 @@
   "Samples": "Voorbeelden",
   "Saved": "Besparing",
   "Scale": "Schaal",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Scriptelementen en ingesloten documenten (iframe, object en embed enz.), alle gebeurtenisafhandelaars zoals onload en onclick, javascript:-links, externe afbeeldingen en <use>-doelen, CSS-regels voor @import, externe url()-waarden, DOCTYPE-entiteitsdeclaraties en verwerkingsinstructies voor stylesheets. Ingesloten bitmaps, interne ID-verwijzingen en gewone weblinks blijven behouden.",
   "Script stripping is off: the output keeps any scripts and external references": "Verwijderen staat uit. Scripts en externe verwijzingen blijven behouden",
   "Scripts inside": "Bevat scripts",
   "Set to": "Instellen op",
@@ -787,5 +786,6 @@
   "{count} links": "{count} links",
   "{count} title": "{count} titel",
   "{count} titles": "{count} titels",
-  "For an app that can be installed, add these entries to its manifest file:": "Voeg voor een installeerbare app deze regels toe aan het manifestbestand:"
+  "For an app that can be installed, add these entries to its manifest file:": "Voeg voor een installeerbare app deze regels toe aan het manifestbestand:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Scriptelementen en ingesloten documenten (iframe, object en embed enz.), alle gebeurtenisafhandelaars zoals onload en onclick, javascript:-links, externe afbeeldingen en <use>-doelen, CSS-regels voor @import, externe url()-waarden, en stylesheets en DOCTYPE-entiteiten die uit andere bestanden komen. Ingesloten bitmaps, interne ID-verwijzingen en gewone weblinks blijven behouden."
 }

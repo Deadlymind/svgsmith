@@ -278,7 +278,6 @@
   "Samples": "नमूने",
   "Saved": "बचत",
   "Scale": "स्केल",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "स्क्रिप्ट और एम्बेड किए दस्तावेज़ (iframe, object और embed आदि), onload और onclick जैसे सभी इवेंट हैंडलर, javascript: लिंक, बाहरी छवियाँ और <use> लक्ष्य, CSS @import नियम, बाहरी url() मान, DOCTYPE एंटिटी घोषणाएँ और स्टाइलशीट प्रोसेसिंग निर्देश हटते हैं। एम्बेड किए बिटमैप, फ़ाइल के अंदर की ID के संदर्भ और सामान्य वेब लिंक बने रहते हैं।",
   "Script stripping is off: the output keeps any scripts and external references": "सफ़ाई बंद है। स्क्रिप्ट और बाहरी संदर्भ आउटपुट में रहेंगे",
   "Scripts inside": "स्क्रिप्ट मौजूद हैं",
   "Set to": "मान सेट करें",
@@ -787,5 +786,6 @@
   "{count} links": "{count} लिंक",
   "{count} title": "{count} शीर्षक",
   "{count} titles": "{count} शीर्षक",
-  "For an app that can be installed, add these entries to its manifest file:": "इंस्टॉल हो सकने वाले ऐप के लिए, ये प्रविष्टियाँ उसकी manifest फ़ाइल में जोड़ें:"
+  "For an app that can be installed, add these entries to its manifest file:": "इंस्टॉल हो सकने वाले ऐप के लिए, ये प्रविष्टियाँ उसकी manifest फ़ाइल में जोड़ें:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "स्क्रिप्ट और एम्बेड किए दस्तावेज़ (iframe, object और embed आदि), onload और onclick जैसे सभी इवेंट हैंडलर, javascript: लिंक, बाहरी छवियाँ और <use> लक्ष्य, CSS @import नियम, बाहरी url() मान और दूसरी फ़ाइलों से आने वाली स्टाइलशीट और DOCTYPE एंटिटी हटा दी जाती हैं। एम्बेड किए बिटमैप, फ़ाइल के अंदर की ID के संदर्भ और सामान्य वेब लिंक बने रहते हैं।"
 }

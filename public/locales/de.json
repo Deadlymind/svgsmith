@@ -278,7 +278,6 @@
   "Samples": "Beispiele",
   "Saved": "Ersparnis",
   "Scale": "Skalierung",
-  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, DOCTYPE entity declarations and stylesheet processing instructions. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Skriptelemente und eingebettete Dokumente (iframe, object und embed usw.), alle Ereignishandler wie onload und onclick, javascript:-Links, externe Bilder und <use>-Ziele, CSS-@import-Regeln, externe url()-Werte, DOCTYPE-Entitätsdeklarationen und Verarbeitungsanweisungen für Stylesheets. Eingebettete Bitmaps, interne ID-Verweise und normale Weblinks bleiben erhalten.",
   "Script stripping is off: the output keeps any scripts and external references": "Entfernen deaktiviert. Skripte und externe Verweise bleiben erhalten",
   "Scripts inside": "Enthält Skripte",
   "Set to": "Festlegen auf",
@@ -787,5 +786,6 @@
   "{count} links": "{count} Links",
   "{count} title": "{count} Titel",
   "{count} titles": "{count} Titel",
-  "For an app that can be installed, add these entries to its manifest file:": "Für eine installierbare App füge diese Einträge in ihre Manifestdatei ein:"
+  "For an app that can be installed, add these entries to its manifest file:": "Für eine installierbare App füge diese Einträge in ihre Manifestdatei ein:",
+  "Script elements and embedded documents (iframe, object, embed and similar), every event handler attribute such as onload and onclick, javascript: links, images and <use> targets that point outside the file, CSS @import rules and url() values that are not local, and style sheets and DOCTYPE entities that come from other files. Bitmap images embedded as data, references to IDs inside the file and ordinary web links are kept.": "Skriptelemente und eingebettete Dokumente (iframe, object und embed usw.), alle Ereignishandler wie onload und onclick, javascript:-Links, externe Bilder und <use>-Ziele, CSS-@import-Regeln, externe url()-Werte sowie Stylesheets und DOCTYPE-Entitäten aus anderen Dateien. Eingebettete Bitmaps, interne ID-Verweise und normale Weblinks bleiben erhalten."
 }
