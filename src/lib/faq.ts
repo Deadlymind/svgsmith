@@ -9,7 +9,7 @@ export type Question = {
 export const faq: { id: string; title: string; questions: Question[] }[] = [
   {
     id: "optimising",
-    title: "Optimising",
+    title: "Making files smaller",
     questions: [
       {
         id: "smaller",

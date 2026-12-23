@@ -85,9 +85,10 @@
   color: var(--soft);
   font-size: 15px;
 }
+/* The column is never narrower than the longest word in it. */
 .weights tbody th {
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .weights td {
   font-family: var(--type);
@@ -162,10 +163,17 @@
     font-size: 15px;
   }
   .weights :is(th, td) {
-    padding-inline-start: 9px;
+    padding-inline-start: 8px;
   }
   .weights thead th {
     font-size: 14px;
+  }
+  /* "−39%" speaks for itself. Without its heading in sight there is room for the names in every language. */
+  .weights thead th:last-child {
+    max-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    white-space: nowrap;
   }
 }
 @media (max-width: 350px) {

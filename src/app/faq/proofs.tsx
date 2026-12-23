@@ -17,7 +17,7 @@ export function Weights({ rows }: { rows: Weighed[] }) {
           <th scope="col">Sample</th>
           <th scope="col">Bytes before</th>
           <th scope="col">Bytes after</th>
-          <th scope="col">Change</th>
+          <th scope="col">Difference</th>
         </tr>
       </thead>
       <tbody>
