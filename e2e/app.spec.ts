@@ -13,7 +13,8 @@ test.describe("the rhinoceros on the home page", () => {
     page.locator(".stage").evaluate((stage) => {
       const { left, top, width } = stage.getBoundingClientRect();
       const d = stage.querySelector(".marks-point:not(.under)")?.getAttribute("d") ?? "";
-      return [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({ x: left + (Number(x) * width) / 48, y: top + (Number(y) * width) / 48 }));
+      // Whatever units a drawing has, its marks count a thousand from its left to its right side.
+      return [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({ x: left + (Number(x) * width) / 1000, y: top + (Number(y) * width) / 1000 }));
     });
 
   test("gets lighter and coarser as decimals are taken away", async ({ page }) => {

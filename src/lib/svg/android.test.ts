@@ -122,4 +122,10 @@ describe("drawableName", () => {
   it.each([["Arrow Left.svg", "arrow_left"], ["24-hours.svg", "ic_24_hours"], ["錨.svg", "ic_image"]])("%s", (file, name) => {
     expect(drawableName(file)).toBe(name);
   });
+
+  it("never gives a tiny drawing a side of zero, which Android refuses", () => {
+    const { xml } = toVectorDrawable('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 .0024"><path d="M0 0h24v.0024H0z"/></svg>');
+    expect(xml).toContain('android:width="24dp"');
+    expect(xml).toContain('android:height="0.0024dp"');
+  });
 });

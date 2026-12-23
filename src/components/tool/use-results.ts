@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { difference } from "@/components/parts/use-difference";
 import { inBackground, stopBackground } from "@/lib/svg/background";
 import { createEngine, type Engine, type Outcome, type Result } from "@/lib/svg/engine";
@@ -46,6 +46,21 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
   useEffect(() => {
     now.current = kept;
   }, [kept]);
+  const bench = useRef({ items, settings });
+  useLayoutEffect(() => {
+    bench.current = { items, settings };
+  }, [items, settings]);
+  /**
+   * Answers for something that has changed again are worth showing while the right one is on its way. They never take
+   * the place of the right one, which is there already when somebody undoes a change faster than it was worked out.
+   */
+  const take = useCallback((answers: readonly [string, Outcome][]) => {
+    const { items: wanted, settings: set } = bench.current;
+    setKept((before) => {
+      const news = answers.filter(([id]) => !wanted.some((one) => one.id === id && isFresh(before.get(id), one, set)));
+      return news.length ? add(before, news) : before;
+    });
+  }, []);
   useEffect(
     () => () => {
       front.current?.stop();
@@ -56,8 +71,9 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
   );
 
   const item = items.find(({ id }) => id === active);
+  const settled = !item || isFresh(kept.get(item.id), item, settings);
   useEffect(() => {
-    if (!item || isFresh(now.current.get(item.id), item, settings)) return;
+    if (!item || settled) return;
     // While somebody drags a point every answer is worth showing, also the one that is already outdated.
     const timer = setTimeout(
       () => {
@@ -66,13 +82,13 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
         void front.current.process(item.source, settings, tell).then((outcome) => {
           if (!outcome) return;
           setDoing(null);
-          setKept((before) => add(before, [[item.id, outcome]]));
+          take([[item.id, outcome]]);
         });
       },
       item.source.length > 200_000 ? 220 : 16,
     );
     return () => clearTimeout(timer);
-  }, [item, settings]);
+  }, [item, settings, settled, take]);
 
   useEffect(() => {
     const stale = items.filter((one) => one.id !== active && !isFresh(now.current.get(one.id), one, settings));
@@ -85,7 +101,7 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
         const some = ready;
         ready = [];
         shown = performance.now();
-        setKept((before) => add(before, some));
+        take(some);
       };
       for (const one of stale) {
         const outcome = await inBackground(one.source, settings, () => live);
@@ -100,7 +116,7 @@ export function useResults({ items, active, settings }: Work, first: Result): Re
       live = false;
       clearTimeout(timer);
     };
-  }, [items, active, settings]);
+  }, [items, active, settings, take]);
 
   // The comparison takes the page a moment for every file, so it waits until all results are there.
   const waiting = items.filter((one) => !isFresh(kept.get(one.id), one, settings)).length;

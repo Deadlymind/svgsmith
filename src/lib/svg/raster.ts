@@ -48,19 +48,23 @@ export function atRest(svg: string): string {
   return serializeSvg(parsed.doc);
 }
 
+/** Wider than this, a picture says that it is smaller than it is. */
+const WIDEST = 100_000;
+
 /**
  * Gives the root element explicit pixel dimensions. Without them browsers disagree about the
  * size of the image (and Firefox refuses to draw it to a canvas at all). A picture with a side of
- * less than half a pixel is not drawn either, so a tiny drawing is made larger before.
+ * less than half a pixel is not drawn either, and one of ten million pixels only in part. So a tiny
+ * drawing says that it is larger than it is, and a huge one that it is smaller.
  */
 function prepare(svg: string): Prepared {
   const parsed = parseSvg(ensureXmlns(svg));
   if (!parsed.ok) throw new Error(parsed.message);
   const { width, height, viewBox } = readDimensions(parsed.root);
-  const larger = Math.max(1, 1 / Math.min(width, height));
-  if (larger > 1 && !viewBox) parsed.root.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  parsed.root.setAttribute("width", num(width * larger));
-  parsed.root.setAttribute("height", num(height * larger));
+  const scale = Math.min(Math.max(1, 1 / Math.min(width, height)), WIDEST / Math.max(width, height));
+  if (scale !== 1 && !viewBox) parsed.root.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  parsed.root.setAttribute("width", num(width * scale));
+  parsed.root.setAttribute("height", num(height * scale));
   holdStill(parsed.doc, parsed.root);
   return { svg: serializeSvg(parsed.doc), width, height };
 }

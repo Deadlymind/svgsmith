@@ -3,7 +3,7 @@ import { normalizeColor } from "./color";
 import { cubicsOf, type DrawnShape, groundOf, lengthOf, outlineBox, placeOf, readDrawing, shapesIn, wider, windowOf } from "./drawing";
 import { attribute, inherited, localName, property, type Tag } from "./markup";
 import { apply, IDENTITY, invert, type Matrix, multiply, parseTransform, scaleOf } from "./matrix";
-import { num, type ViewBox } from "./parse";
+import { finerBy, num, type ViewBox } from "./parse";
 import { parsePath, type Segment, toCubics } from "./path";
 import { traitsOf } from "./traits";
 
@@ -358,8 +358,9 @@ export function toVectorDrawable(source: string): AndroidResult {
   const xml = [
     `<vector xmlns:android="http://schemas.android.com/apk/res/android"`,
     ...(body.some((one) => one.includes("<aapt:")) ? ['    xmlns:aapt="http://schemas.android.com/aapt"'] : []),
-    `    android:width="${num(size.width, 2)}dp"`,
-    `    android:height="${num(size.height, 2)}dp"`,
+    // Android refuses a side of zero.
+    `    android:width="${num(size.width, 2 + finerBy(size.width))}dp"`,
+    `    android:height="${num(size.height, 2 + finerBy(size.height))}dp"`,
     `    android:viewportWidth="${n(area.width)}"`,
     `    android:viewportHeight="${n(area.height)}"${alpha < 1 ? `\n    android:alpha="${num(alpha, 3)}"` : ""}>`,
     ...inner.map((line) => `  ${line}`),

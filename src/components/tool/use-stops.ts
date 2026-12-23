@@ -13,35 +13,34 @@ export type Stop = { bytes?: number; changed?: boolean };
 /** Larger files are not weighed at every stop unasked: that would keep the computer busy for seconds. */
 const small = 250_000;
 
-type Found = { source: string; key: string; stops: Stop[] };
+type Found = { source: string; key: string; stops: Stop[]; all: boolean };
 /** Everything but the precision, as text, so that moving the ruler itself starts nothing. */
 const keyOf = (settings: Settings) => JSON.stringify({ ...settings, precision: undefined });
 
 /**
- * Weighs the file at every stop of the ruler, one after the other once nothing else is going on. `known` are
- * the weights that came with the page for its first drawing.
+ * Weighs the file at every stop of the ruler, one after the other once nothing else is going on. Whoever moves the
+ * ruler meanwhile only interrupts that. `known` are the weights that came with the page for its first drawing.
  */
 export function useStops(source: string | null, settings: Settings, on: boolean, known: { source: string; key: string; bytes: number[] } | null): Stop[] {
-  const [found, setFound] = useState<Found | null>(null);
+  const [last, setFound] = useState<Found | null>(null);
   const key = useMemo(() => keyOf(settings), [settings]);
   const start = settings.precision;
-  const done = found?.source === source && found.key === key;
+  const found = last?.source === source && last.key === key ? last : null;
   useEffect(() => {
-    if (!on || source === null || source.length > small || done) return;
+    if (!on || source === null || source.length > small || found?.all) return;
     let live = true;
     const rest = JSON.parse(key) as Omit<Settings, "precision">;
     const timer = setTimeout(async () => {
-      const stops: Stop[] = [];
+      const stops = [...(found?.stops ?? [])];
       // From the stop in use outwards: those are the ones somebody looks at first.
-      const order = Array.from({ length: FINEST + 1 }, (_, stop) => stop).sort((a, b) => Math.abs(a - start) - Math.abs(b - start) || b - a);
+      const order = Array.from({ length: FINEST + 1 }, (_, stop) => stop).filter((stop) => !stops[stop]).sort((a, b) => Math.abs(a - start) - Math.abs(b - start) || b - a);
       for (const stop of order) {
         const outcome = await inBackground(source, { ...rest, precision: stop }, () => live);
         if (!live) return;
-        if (outcome?.status !== "ok") continue;
-        const diff = await difference(source, outcome.output);
+        const diff = outcome?.status === "ok" ? await difference(source, outcome.output) : null;
         if (!live) return;
-        stops[stop] = { bytes: outcome.after.raw, changed: diff ? !looksSame(diff) : undefined };
-        setFound({ source, key, stops: [...stops] });
+        stops[stop] = { bytes: outcome?.status === "ok" ? outcome.after.raw : undefined, changed: diff ? !looksSame(diff) : undefined };
+        setFound({ source, key, stops: [...stops], all: stop === order[order.length - 1] });
         await new Promise((next) => setTimeout(next, 30));
       }
     }, 900);
@@ -49,11 +48,11 @@ export function useStops(source: string | null, settings: Settings, on: boolean,
       live = false;
       clearTimeout(timer);
     };
-    // The first stop only decides about the order. A finished file is not weighed again because it moved.
+    // The first stop only decides about the order, and what is found is only the place to go on from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, source, key]);
-  if (done) return found.stops;
-  return known?.source === source && known.key === key ? known.bytes.map((bytes) => ({ bytes })) : [];
+  const given: Stop[] = known?.source === source && known.key === key ? known.bytes.map((bytes) => ({ bytes })) : [];
+  return Array.from({ length: FINEST + 1 }, (_, stop) => found?.stops[stop] ?? given[stop] ?? {});
 }
 
 export const stopsKey = keyOf;

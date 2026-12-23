@@ -112,7 +112,7 @@ export function Tool({ first }: { first: First }) {
   const outcome = item ? results.outcome(item) : undefined;
   const waiting = item ? !outcome : results.waiting > 0;
   const known = useMemo(() => ({ source: first.result.source, key: stopsKey(DEFAULT_SETTINGS), bytes: first.bytes }), [first]);
-  const stops = useStops(item && outcome?.status === "ok" ? item.source : null, settings, engaged || !desk.sample, known);
+  const stops = useStops(item?.source ?? null, settings, outcome?.status === "ok" && (engaged || !desk.sample), known);
 
   const reason = !items.length ? t("There is nothing to download yet.") : waiting ? t("Optimising…") : t("Fix the markup in the code view first. Exports are made from the optimised result.");
   const openCode = () => {

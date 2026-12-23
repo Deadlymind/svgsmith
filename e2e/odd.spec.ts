@@ -2,7 +2,7 @@
 import { gzipSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
 import { report, settle, shoot, watch } from "./site";
-import { bytes, contentOf, square, tool, unlike } from "./tool";
+import { bytes, contentOf, plainWeight, square, tool, unlike } from "./tool";
 
 const svg = (body: string, attributes = 'viewBox="0 0 24 24"') => `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}>${body}</svg>`;
 const verdict = (page: Page) => page.locator(".verdict");
@@ -245,6 +245,73 @@ test("a point added on a round line leaves the line as round as it was", async (
   await expect(verdict(page)).toHaveAttribute("data-verdict", "same", { timeout: 20_000 });
 });
 
+test("a change that is undone faster than it was worked out does not come back", async ({ page }) => {
+  // Counts what the optimiser has finished, so that the test knows when the answer nobody wants any more is there.
+  await page.addInitScript(() => {
+    const counted = window as unknown as { finished: number; Worker: typeof Worker };
+    counted.finished = 0;
+    counted.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener("message", ({ data }) => {
+          if (!("step" in data)) counted.finished += 1;
+        });
+      }
+    };
+  });
+  const finished = () => page.evaluate(() => (window as unknown as { finished: number }).finished);
+  await tool.open(page);
+  // Work for a good moment, and too much for the ruler to try all its stops.
+  const lines = Array.from({ length: 3200 }, (_, index) => `<path fill="none" stroke="#0b7a75" stroke-width=".2" d="M${((index % 60) * 0.8 + 0.12345).toFixed(5)} ${(Math.floor(index / 60) * 0.8 + 0.54321).toFixed(5)}c.123456 .234567 .345678 .056789 .467891 .278912l.100011 .200022"/>`).join("");
+  await tool.give(page, { "busy.svg": svg(lines, 'viewBox="0 0 48 44"') });
+  await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("busy.svg");
+  const busy = page.locator(".weight");
+  await expect(busy).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+  await expect(verdict(page)).toHaveAttribute("data-verdict", "same", { timeout: 30_000 });
+  const [weight, before] = [await tool.weight(page), await finished()];
+  await page.getByRole("slider", { name: "Decimals" }).press("ArrowLeft");
+  await expect(busy).toHaveAttribute("aria-busy", "true");
+  // A large file waits a moment for the next change before it is begun.
+  await page.waitForTimeout(350);
+  await page.keyboard.press("Control+z");
+  await expect(busy).toHaveAttribute("aria-busy", "false");
+  expect(await finished(), "undone before the optimiser was done").toBe(before);
+  await expect.poll(finished, { timeout: 30_000 }).toBe(before + 1);
+  await settle(page, 600);
+  await expect(busy).toHaveAttribute("aria-busy", "false");
+  expect(await tool.weight(page)).toBe(weight);
+  await expect(verdict(page)).toHaveAttribute("data-verdict", "same");
+});
+
+test("moving the ruler does not cost the weights at its other stops", async ({ page }) => {
+  await tool.open(page);
+  await tool.give(page, { "leaf.svg": svg('<path fill="#0b7a75" d="M4.123456 5.234567c3.345678 1.456789 7.567891 2.678912 11.789123 1.891234l2.912345 9.123456z"/>') });
+  await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("leaf.svg");
+  const weights = page.locator(".ruler-stops small");
+  // The stops are tried one after the other. The ruler moves in the middle of that.
+  await expect.poll(() => weights.count(), { timeout: 20_000, intervals: [20] }).toBeGreaterThan(1);
+  const slider = page.getByRole("slider", { name: "Decimals" });
+  await slider.press("ArrowLeft");
+  await expect(weights).toHaveCount(9, { timeout: 20_000 });
+  // And every one of them is what the file really weighs there.
+  const told = (await weights.allInnerTexts()).map(plainWeight);
+  await slider.press("Home");
+  for (const [stop, weight] of told.entries()) {
+    if (stop) await slider.press("ArrowRight");
+    await expect(slider).toHaveValue(String(stop));
+    await expect.poll(async () => bytes(await tool.code(page))).toBe(weight);
+  }
+});
+
+/** How many pixels of a picture are painted, as the side of a square. */
+const paintedSide = (page: Page, picture: Buffer) =>
+  page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d") as OffscreenCanvasRenderingContext2D;
+    context.drawImage(bitmap, 0, 0);
+    return Math.sqrt(context.getImageData(0, 0, bitmap.width, bitmap.height).data.filter((value, index) => index % 4 === 3 && value > 127).length);
+  }, picture.toString("base64"));
+
 test("a drawing smaller than half a pixel is compared, edited and exported like any other", async ({ page }) => {
   await tool.open(page);
   await tool.give(page, { "tiny.svg": svg('<path fill="#0b7a75" d="M.0043 .0043h.0154v.0154h-.0154z"/>', 'viewBox="0 0 .024 .024"') });
@@ -268,20 +335,24 @@ test("a drawing smaller than half a pixel is compared, edited and exported like 
   await tool.drawer(page, "Export");
   const drawer = page.locator(".drawer");
   await drawer.getByLabel("Width (px)").fill("200");
-  const picture = await contentOf(await tool.save(page, /^Download PNG/));
-  const painted = await page.evaluate(async (data) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d") as OffscreenCanvasRenderingContext2D;
-    context.drawImage(bitmap, 0, 0);
-    return context.getImageData(0, 0, bitmap.width, bitmap.height).data.filter((value, index) => index % 4 === 3 && value > 127).length;
-  }, picture.toString("base64"));
-  expect(Math.sqrt(painted)).toBeCloseTo((0.0154 / 0.024) * 200, 0);
+  expect(await paintedSide(page, await contentOf(await tool.save(page, /^Download PNG/)))).toBeCloseTo((0.0154 / 0.024) * 200, 0);
 
   await tool.drawer(page, "Edit");
   await drawer.getByRole("button", { name: "Crop to content" }).click();
   await expect(drawer.getByLabel("Left", { exact: true })).toHaveValue("0.0043");
   await expect(drawer.getByLabel("Width", { exact: true }).first()).toHaveValue("0.0154");
   await expect(verdict(page)).toHaveAttribute("data-verdict", "same", { timeout: 20_000 });
+});
+
+test("a map that is twenty million units wide is exported whole", async ({ page }) => {
+  await tool.open(page);
+  // The last tenth of it, where the browser no longer draws when it is told the real size.
+  await tool.give(page, { "map.svg": svg('<path fill="#0b7a75" d="M18000000 18000000h2000000v2000000h-2000000z"/>', 'viewBox="0 0 20000000 20000000"') });
+  await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("map.svg");
+  await expect(verdict(page)).toHaveAttribute("data-verdict", "same", { timeout: 20_000 });
+  await tool.drawer(page, "Export");
+  await page.locator(".drawer").getByLabel("Width (px)").fill("200");
+  expect(await paintedSide(page, await contentOf(await tool.save(page, /^Download PNG/)))).toBeCloseTo(20, 0);
 });
 
 test("the Android export names everything it had to leave out", async ({ page }) => {
