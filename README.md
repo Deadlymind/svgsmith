@@ -4,6 +4,10 @@
 
 A free SVG optimizer, viewer and converter that runs entirely in the browser. There is no backend, database, authentication, analytics or paid API: files are read, optimised, compared and converted on the user's device.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/svgsmith/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 - **Add SVGs**: paste markup or a copied file anywhere on the page, drag and drop, or browse. Add as many files as you like; each one is up to 12 MB.
