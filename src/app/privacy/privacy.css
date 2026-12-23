@@ -42,3 +42,10 @@
 .privacy .faq-list .note {
   margin-top: 40px;
 }
+
+/* "Datenschutzerklärung" and "конфиденциальности" stay whole in the narrow column. */
+@media (min-width: 861px) and (max-width: 1100px) {
+  html:is([lang="de"], [lang="ru"], [lang="uk"]) .privacy .faq-side h1 {
+    font-size: 17px;
+  }
+}

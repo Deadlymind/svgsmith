@@ -1662,7 +1662,11 @@ html:not([lang="en"]) .strip .button {
   }
 }
 
-/* On the smallest phones a long label stands above its field. */
+/* A long label stands above its field instead of falling apart beside it. */
+html:not([lang="en"]) .drawer .row > label.grow {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
 @media (max-width: 379px) {
   html:not([lang="en"]) .drawer .row > label.grow {
     flex-basis: 100%;
