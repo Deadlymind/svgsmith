@@ -295,6 +295,50 @@ test("a change that is undone faster than it was worked out does not come back",
   await expect(page.getByText(/decimals? (is|are) enough/)).toHaveCount(0);
 });
 
+test("a drag is one step, whichever way it begins and whatever is pressed in the middle of it", async ({ page }) => {
+  await tool.open(page);
+  const name = page.getByRole("textbox", { name: "Name of the file" });
+  const code = () => tool.code(page);
+  // The rim of an ellipse goes along its axis only. This drag begins across it, where nothing changes.
+  await tool.give(page, { "egg.svg": svg('<ellipse cx="12" cy="12" rx="6" ry="4" fill="#0b7a75"/>') });
+  await expect(name).toHaveValue("egg.svg");
+  await expect.poll(code).toContain('rx="6"');
+  const rim = (await tool.points(page, "tip")).sort((a, b) => b.x - a.x)[0];
+  await page.mouse.move(rim.x, rim.y);
+  await page.mouse.down();
+  await page.mouse.move(rim.x, rim.y + 16, { steps: 4 });
+  await page.mouse.move(rim.x + 30, rim.y + 16, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(code).toContain('ry="4"');
+  await expect.poll(code).not.toContain('rx="6"');
+  // Back goes the drag, and not the file.
+  await page.keyboard.press("Control+z");
+  await expect.poll(code).toContain('rx="6"');
+  await expect(name).toHaveValue("egg.svg");
+
+  // Ctrl+Z while the point is still held takes the drag back for good.
+  const box = 'd="M6 6h12v12H6z"';
+  await tool.give(page, { "box.svg": svg(`<path fill="#0b7a75" ${box}/>`) });
+  await expect(name).toHaveValue("box.svg");
+  await expect.poll(code).toContain(box);
+  const [corner] = await tool.points(page);
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  await page.mouse.move(corner.x - 20, corner.y - 20, { steps: 4 });
+  await expect.poll(code).not.toContain(box);
+  await page.keyboard.press("Control+z");
+  await expect.poll(code).toContain(box);
+  await page.mouse.move(corner.x - 40, corner.y - 30, { steps: 4 });
+  await page.mouse.up();
+  await settle(page, 300);
+  expect(await code()).toContain(box);
+  await expect(name).toHaveValue("box.svg");
+  // It can still be had again.
+  await page.keyboard.press("Control+Shift+z");
+  await expect.poll(code).not.toContain(box);
+  await expect(name).toHaveValue("box.svg");
+});
+
 test("a crop that takes a moment is not written into the file opened after it", async ({ page }) => {
   // While `slow` is set, drawings take as long to read as in a file of several megabytes.
   await page.addInitScript(() => {

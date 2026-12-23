@@ -73,8 +73,8 @@ export type Desk = {
   sample: boolean;
   add: (files: Incoming[], settings?: Partial<Settings>) => void;
   show: (id: string | null) => void;
-  /** `label` joins a row of small changes into one step. "on" goes on with the last step. */
-  edit: (source: string, label?: string) => void;
+  /** `label` joins a row of small changes into one step. "on" goes on with the last step. With `over` it only counts while that is still the markup. */
+  edit: (source: string, label?: string, over?: string) => void;
   editAll: (change: (item: Item) => string) => void;
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
@@ -166,10 +166,10 @@ export function useWork(first: { name: string; source: string }): Desk {
     sample,
     add,
     show: (id) => amend((now) => (now.active === id ? now : { ...now, active: id })),
-    edit: (source, label) => {
+    edit: (source, label, over) => {
       const next = (now: Work): Work => {
         const item = now.items.find(({ id }) => id === now.active);
-        return !item || item.source === source ? now : { ...now, items: now.items.map((one) => (one === item ? { ...one, source } : one)) };
+        return !item || item.source === source || (over !== undefined && item.source !== over) ? now : { ...now, items: now.items.map((one) => (one === item ? { ...one, source } : one)) };
       };
       if (label === "on") amend(next);
       else change(next, label);

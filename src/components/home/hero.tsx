@@ -6,7 +6,7 @@ import { useHistory } from "@/kit";
 import { Ruler } from "@/components/parts/ruler";
 import { Spotted, weightStyle } from "@/components/parts/figure";
 import { difference, useDifference } from "@/components/parts/use-difference";
-import { type How, usePoints } from "@/components/parts/use-points";
+import { into, usePoints } from "@/components/parts/use-points";
 import { amount, changeText } from "@/lib/format";
 import { shapeAt } from "@/lib/svg/drawing";
 import { createEngine, type Engine } from "@/lib/svg/engine";
@@ -113,8 +113,7 @@ export function Hero({ sample, start }: { sample: Rhinoceros; start: number }) {
   const [showPoints, setShowPoints] = useState(true);
   const [showChanged, setShowChanged] = useState(true);
   const { from: source, output, precision: shownPrecision, warmUp } = useCut(work.value, precision, sample);
-  const change = (next: string, how: How) => (how === "on" ? work.amend(next) : work.set(next, how === "nudge" ? "nudge" : undefined));
-  const points = usePoints({ source: work.value, output, digits: 2, change });
+  const points = usePoints({ source: work.value, output, digits: 2, change: into(work) });
 
   const untouched = work.value === sample.source;
   const stops = useStops(sample, start);

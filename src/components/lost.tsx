@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { t } from "@/i18n";
 import { useHistory } from "@/kit";
 import { Stage } from "@/components/parts/stage";
-import { usePoints } from "@/components/parts/use-points";
+import { into, usePoints } from "@/components/parts/use-points";
 import { pointsOf, readDrawing } from "@/lib/svg/drawing";
 import { useLocale } from "@/use-locale";
 import "./lost.css";
@@ -19,8 +19,8 @@ const HOME = { x: 53, y: 16 };
 export function Lost() {
   useLocale();
   const history = useHistory(ASTRAY);
-  const { value: source, set, amend } = history;
-  const points = usePoints({ source, output: source, digits: 1, change: (next, how) => (how === "on" ? amend(next) : set(next, how === "nudge" ? how : undefined)) });
+  const source = history.value;
+  const points = usePoints({ source, output: source, digits: 1, change: into(history) });
   const box = points.drawing?.box ?? { x: 0, y: 0, width: 54, height: 28 };
   const mended = useMemo(() => {
     const last = readDrawing(source)?.shapes.at(-1);

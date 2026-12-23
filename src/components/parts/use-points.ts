@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useMemo, useRef, useState } from "react";
+import type { History } from "@/kit";
 import { type Drawing, readDrawing, shapeAt } from "@/lib/svg/drawing";
 import { addAfter, type Grip, gripsOf, type Mark, marksOf, moveGrip, nearestGrip, removeGrip, sameGrip } from "@/lib/svg/grips";
 import { finerBy } from "@/lib/svg/parse";
@@ -13,7 +14,8 @@ type Options = {
   output: string;
   /** Decimals worth writing for a point that was moved by hand. */
   digits: number;
-  change: (source: string, how: How) => void;
+  /** `over` is what a step that goes on has to find in its place. Somebody can take it back in the middle of a drag. */
+  change: (source: string, how: How, over?: string) => void;
   /** Shows and finds only the points of this shape of the source. */
   only?: number | null;
   /** With more points than this none are shown until a shape is chosen. */
@@ -47,6 +49,12 @@ export type Points = {
 
 const none: Mark[] = [];
 
+/** The changes of a drawing that is nothing but a history of its markup. */
+export const into =
+  ({ set, amend }: History<string>): Options["change"] =>
+  (next, how, over) =>
+    how === "on" ? amend((now) => (now === over ? next : now)) : set(next, how === "nudge" ? how : undefined);
+
 export function usePoints({ source, output, digits: usual, change, only = null, most = Number.POSITIVE_INFINITY }: Options): Points {
   const drawing = useMemo(() => readDrawing(source), [source]);
   const shown = useMemo(() => (output === source ? drawing : readDrawing(output)), [drawing, output, source]);
@@ -61,7 +69,7 @@ export function usePoints({ source, output, digits: usual, change, only = null, 
   const grips = useMemo(() => (shown && !crowded ? (only === null ? gripsOf(shown) : own) : []), [shown, only, own, crowded]);
   const [chosen, setChosen] = useState<Grip | null>(null);
   const [moving, setMoving] = useState(false);
-  const run = useRef<{ drawing: Drawing; grip: Grip; dx: number; dy: number; moved: boolean } | null>(null);
+  const run = useRef<{ drawing: Drawing; grip: Grip; dx: number; dy: number; wrote: string | null } | null>(null);
 
   const far = drawing ? Math.hypot(drawing.box.width, drawing.box.height) : 1;
   const finer = drawing ? finerBy(drawing.box.width, drawing.box.height) : 0;
@@ -86,7 +94,7 @@ export function usePoints({ source, output, digits: usual, change, only = null, 
       if (!mine || !drawing) return;
       setChosen(mine);
       setMoving(true);
-      run.current = { drawing, grip: mine, dx: mine.x - x, dy: mine.y - y, moved: false };
+      run.current = { drawing, grip: mine, dx: mine.x - x, dy: mine.y - y, wrote: null };
     },
     drag: (x, y, { free = false, straight = false, digits: worth = digits } = {}) => {
       const now = run.current;
@@ -96,8 +104,12 @@ export function usePoints({ source, output, digits: usual, change, only = null, 
         if (Math.abs(px - now.grip.x) > Math.abs(py - now.grip.y)) py = now.grip.y;
         else px = now.grip.x;
       }
-      change(moveGrip(now.drawing, now.grip, px, py, worth, free), now.moved ? "on" : "new");
-      now.moved = true;
+      const next = moveGrip(now.drawing, now.grip, px, py, worth, free);
+      // The rim of an ellipse goes along its axes only. A movement across them is no step yet.
+      if (next === (now.wrote ?? now.drawing.markup.source)) return;
+      if (now.wrote === null) change(next, "new");
+      else change(next, "on", now.wrote);
+      now.wrote = next;
     },
     end: () => {
       run.current = null;

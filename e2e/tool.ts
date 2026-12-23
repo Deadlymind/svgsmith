@@ -36,12 +36,13 @@ export const tool = {
   give: (page: Page, files: Record<string, string>) =>
     page.locator('input[type="file"]').setInputFiles(Object.entries(files).map(([name, text]) => ({ name, mimeType: "image/svg+xml", buffer: Buffer.from(text) }))),
   save: async (page: Page, name: string | RegExp) => (await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name, exact: typeof name === "string" }).first().click()]))[0],
-  points: (page: Page) =>
-    page.locator(".canvas svg.marks").last().evaluate((svg) => {
+  /** Where the points are on the screen, or the ends of their handles. */
+  points: (page: Page, which: "point" | "tip" = "point") =>
+    page.locator(".canvas svg.marks").last().evaluate((svg, part) => {
       const { left, top, width, height } = svg.getBoundingClientRect();
       const [x0, y0, w, h] = (svg.getAttribute("viewBox") ?? "0 0 1 1").split(" ").map(Number);
-      const d = svg.querySelector(".marks-point:not(.under)")?.getAttribute("d") ?? "";
+      const d = svg.querySelector(`.marks-${part}:not(.under)`)?.getAttribute("d") ?? "";
       return [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({ x: left + ((Number(x) - x0) * width) / w, y: top + ((Number(y) - y0) * height) / h }));
-    }),
+    }, which),
 };
 export const square = (colour: string, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><!-- made by hand --><rect x="4.00001" y="4" width="${size - 8}" height="${size - 8}" fill="${colour}"/></svg>`;

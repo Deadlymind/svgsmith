@@ -63,7 +63,7 @@ export function Bench({ desk, item, outcome, last, doing, stops, looks, onCode }
   const errorId = useId();
 
   const output = last?.output ?? "";
-  const change = (source: string, how: How) => desk.edit(source, how === "on" ? "on" : how === "nudge" ? `nudge-${item.id}` : undefined);
+  const change = (source: string, how: How, over?: string) => desk.edit(source, how === "on" ? "on" : how === "nudge" ? `nudge-${item.id}` : undefined, over);
   const points = usePoints({ source: item.source, output: output || item.source, digits: 2, change, only: chosen, most });
   const { drawing, shown, held } = points;
   const shape = chosen !== null && drawing ? (shapeAt(drawing, chosen) ?? null) : null;
