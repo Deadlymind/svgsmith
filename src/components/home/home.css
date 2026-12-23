@@ -113,6 +113,9 @@
 }
 .hero-code {
   contain: size;
+  /* Whole lines only, however high the window is. */
+  align-self: start;
+  height: round(down, 100%, 17px);
   overflow: hidden;
   font-size: 12px;
   line-height: 17px;

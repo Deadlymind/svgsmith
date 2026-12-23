@@ -1649,3 +1649,15 @@ button.verdict {
     height: 620px;
   }
 }
+
+/* "Öffnen" and "Kopieren" are longer than "Open" and "Copy". They stay whole, and give way to their signs earlier. */
+html:not([lang="en"]) .strip .button {
+  min-width: min-content;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+@media (max-width: 1180px) {
+  html:not([lang="en"]) :is(.strip-copy, .strip-open) > span {
+    display: none;
+  }
+}
