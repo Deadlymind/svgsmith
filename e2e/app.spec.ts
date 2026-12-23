@@ -847,3 +847,24 @@ test.describe("the other pages", () => {
     await shoot(page, "phone-lost");
   });
 });
+
+test("the numbers on the questions page keep their distance in both directions of writing", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const lang of ["en", "ar"]) {
+    await page.goto(`/faq/?lang=${lang}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+    await settle(page, 300);
+    const gaps = await page.locator(".weights tbody tr").evaluateAll((rows) =>
+      rows.map((row) => {
+        const [one, two] = [...row.querySelectorAll("td")].slice(-2).map((cell) => {
+          const text = document.createRange();
+          text.selectNodeContents(cell);
+          return text.getBoundingClientRect();
+        });
+        return Math.max(two.left - one.right, one.left - two.right);
+      }),
+    );
+    expect(gaps.length).toBeGreaterThan(4);
+    expect(Math.min(...gaps), `the smallest gap in ${lang}`).toBeGreaterThan(5);
+  }
+});

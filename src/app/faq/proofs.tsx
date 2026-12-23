@@ -26,8 +26,8 @@ export function Weights({ rows }: { rows: Weighed[] }) {
             <th scope="row">{t(label)}</th>
             <td translate="no">{amount(before)}</td>
             <td translate="no">{amount(after)}</td>
-            <td translate="no" dir="ltr">
-              {changeText(before, after)}
+            <td translate="no">
+              <bdi dir="ltr">{changeText(before, after)}</bdi>
             </td>
           </tr>
         ))}
