@@ -68,6 +68,8 @@ export function onlyColour(markup: Markup): string | null {
  */
 export function followText(markup: Markup): Change[] {
   const changes: Change[] = [];
+  // Shapes that say nothing are black. They follow the text once the root says so.
+  const silent = markup.tags.some((tag) => SHAPES.has(localName(tag)) && localName(tag) !== "line" && !within(tag, ["mask", "clipPath"]) && inherited(tag, "fill") === null);
   for (const tag of markup.tags) {
     const name = localName(tag);
     const style = attribute(tag, "style");
@@ -95,8 +97,7 @@ export function followText(markup: Markup): Change[] {
       }
       const next = style && cssToCurrent(style);
       if (next && next !== style) changes.push(...changeAttribute(tag, "style", next));
-      // Shapes that say nothing are black. They follow the text once the root says so.
-      if (!tag.parent && property(tag, "fill") === null) changes.push(...changeAttribute(tag, "fill", "currentColor"));
+      if (silent && !tag.parent && property(tag, "fill") === null) changes.push(...changeAttribute(tag, "fill", "currentColor"));
     }
   }
   return changes;

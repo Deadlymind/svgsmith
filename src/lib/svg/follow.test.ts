@@ -29,13 +29,19 @@ describe("onlyColour", () => {
 
 describe("followText", () => {
   it("changes what paints and leaves the rest", () => {
-    expect(following('<path fill="#f00" stroke="none" style="stroke: #00f !important; fill-rule: evenodd"/>')).toBe('<svg fill="currentColor"><path fill="currentColor" stroke="none" style="stroke: currentColor!important; fill-rule: evenodd"/>');
+    expect(following('<path fill="#f00" stroke="none" style="stroke: #00f !important; fill-rule: evenodd"/>')).toBe('<svg><path fill="currentColor" stroke="none" style="stroke: currentColor!important; fill-rule: evenodd"/>');
     expect(following("<style>.a{fill:red}.b{fill:#0f08}</style>", ' fill="none"')).toBe('<svg fill="none"><style>.a{fill:red}.b{fill:currentColor;fill-opacity:0.53}</style>');
+  });
+
+  it("names the colour once for all shapes that say nothing about theirs", () => {
+    expect(following('<path d="M0 0h1"/><path fill="#f00" d="M0 0h1"/>')).toBe('<svg fill="currentColor"><path d="M0 0h1"/><path fill="currentColor" d="M0 0h1"/>');
+    // A line has no inside, and in a clip path no colour shows.
+    expect(following('<clipPath id="c"><path d="M0 0h1"/></clipPath><line stroke="#f00" x2="1"/>')).toBe('<svg><clipPath id="c"><path d="M0 0h1"/></clipPath><line stroke="currentColor" x2="1"/>');
   });
 
   it("keeps the black and white of a mask, wherever it comes from", () => {
     // The shape says nothing: it is black there, and black hides.
-    expect(following('<mask id="m"><path d="M0 0h1"/><path fill="#fff" d="M0 0h1"/></mask>')).toBe('<svg fill="currentColor"><mask fill="#000" id="m"><path d="M0 0h1"/><path fill="#fff" d="M0 0h1"/></mask>');
+    expect(following('<mask id="m"><path d="M0 0h1"/><path fill="#fff" d="M0 0h1"/></mask>')).toBe('<svg><mask fill="#000" id="m"><path d="M0 0h1"/><path fill="#fff" d="M0 0h1"/></mask>');
     expect(following('<style>.a{fill:#fff}</style><mask id="m"><path class="a"/></mask>')).toContain('<path style="fill:#fff" class="a"/>');
   });
 });

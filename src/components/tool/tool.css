@@ -7,6 +7,10 @@ body:has(.tool) {
   /* Messages lie on the code, not on the ruler. */
   --k-toast-align: end;
 }
+/* With nothing open the page is scrolled down to its foot, and a message must not cover the links in it. */
+body:has(.empty) {
+  --k-toast-bottom: calc(var(--head) + 12px);
+}
 .tool {
   display: grid;
   grid-template: auto minmax(0, 1fr) / 84px auto minmax(0, 1fr);
@@ -432,7 +436,8 @@ div.panel-head h2 {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
   gap: 1px 12px;
-  padding: 8px 6px 8px 0;
+  padding-block: 8px;
+  padding-inline: 0 6px;
   border: 0;
   background: none;
   text-align: start;
@@ -872,7 +877,9 @@ button.verdict {
 .canvas :is(.marks, .ring) {
   transition: opacity 0.15s;
 }
+/* The original stands on the left in every language, as it does with the slider. */
 .pair {
+  direction: ltr;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -1466,7 +1473,20 @@ button.verdict {
   }
   .modes {
     grid-area: 1 / 1;
-    padding: 6px 0 0 8px;
+    flex-wrap: nowrap;
+    min-width: 0;
+    padding-block: 6px 0;
+    padding-inline: 8px 0;
+  }
+  /* The name of the chosen way to compare takes the room that is left. */
+  .modes label:has(:checked) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .modes em {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .modes span {
     min-width: 44px;
@@ -1475,7 +1495,8 @@ button.verdict {
   .board-view {
     grid-area: 1 / 2;
     align-self: start;
-    padding: 6px 4px 0 0;
+    padding-block: 6px 0;
+    padding-inline: 0 4px;
   }
   /* Two fingers zoom better than buttons. */
   .board-view :is(.board-zoom, .icon-button:nth-child(2), .icon-button:nth-child(4)) {
@@ -1591,6 +1612,9 @@ button.verdict {
   }
 }
 @media (max-width: 350px) {
+  .modes em {
+    display: none;
+  }
   .strip-out {
     gap: 4px;
     padding-inline: 8px;

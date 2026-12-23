@@ -46,7 +46,7 @@ export function IconSet({ set }: { set: SmithySet }) {
         })}
       </ul>
       <div className="set-sprite">
-        <p>{matched ? t("All twelve fit into one sprite of {sprite} bytes. As separate files they take {files}.", { sprite: amount(bytesOf(set.sprite)), files: amount(set.files) }) : t("{count} of twelve stand out. Bring them into line, and they leave as one sprite.", { count: odd })}</p>
+        <p>{matched ? t("All twelve fit into one sprite of {sprite} bytes. As separate files they take {files}.", { sprite: amount(bytesOf(set.sprite)), files: amount(set.files) }) : t("{count} of {all} stand out. Bring them into line, and they leave as one sprite.", { count: amount(odd), all: amount(set.before.length) })}</p>
         <pre dir="ltr" translate="no">
           <code>{snippet}</code>
         </pre>

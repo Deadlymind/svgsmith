@@ -9,6 +9,7 @@ const listed = (parts: string[]): string => parts.join(({ ar: "، ", ur: "، ", 
 const COUNTED: Record<Kind, (count: number) => string> = {
   symbol: (count) => plural(count, "{count} symbol", "{count} symbols"),
   shape: (count) => plural(count, "{count} hidden shape", "{count} hidden shapes"),
+  speck: (count) => plural(count, "{count} shape lost to rounding", "{count} shapes lost to rounding"),
   text: (count) => plural(count, "{count} text", "{count} texts"),
   image: (count) => plural(count, "{count} picture", "{count} pictures"),
   link: (count) => plural(count, "{count} link", "{count} links"),
@@ -19,7 +20,12 @@ const kinds = Object.keys(COUNTED) as Kind[];
 /** Whole elements that the steps took out, in the language of the page. Empty when there were none. */
 export const localizedTaken = (taken: Taken): string => listed(kinds.flatMap((kind) => (taken[kind] ? [COUNTED[kind](taken[kind])] : [])));
 /** The same in English, whatever the language of the page. */
-const describeTaken = (taken: Taken): string[] => kinds.flatMap((kind) => (taken[kind] ? [`${taken[kind]} ${{ image: "picture", shape: "hidden shape" }[kind as string] ?? kind}${taken[kind] === 1 ? "" : "s"}`] : []));
+const describeTaken = (taken: Taken): string[] =>
+  kinds.flatMap((kind) => {
+    const count = taken[kind];
+    const many = count === 1 ? "" : "s";
+    return count ? [`${count} ${kind === "shape" ? `hidden shape${many}` : kind === "speck" ? `shape${many} lost to rounding` : `${kind === "image" ? "picture" : kind}${many}`}`] : [];
+  });
 
 /** What was stripped, in the language of the page. */
 export function localizedReport(report: SanitizeReport): string {

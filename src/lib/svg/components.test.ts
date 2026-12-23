@@ -29,7 +29,7 @@ export default Anvil;
   });
 
   it("follows the text in colour and size when asked to, except inside a mask", () => {
-    const source = '<svg viewBox="0 0 4 4"><mask id="m"><path fill="#fff" d="M0 0h4v4z"/></mask><path style="fill: #f00; stroke:none" d="M0 0h1"/></svg>';
+    const source = '<svg viewBox="0 0 4 4"><mask id="m"><path fill="#fff" d="M0 0h4v4z"/></mask><path style="fill: #f00; stroke:none" d="M0 0h1"/><path d="M1 1h1"/></svg>';
     const out = toComponent(source, "react", options({ currentColor: true, emSize: true, typescript: false, spreadProps: false }));
     expect(out).toContain('<path fill="#fff"');
     expect(out).toContain('style={{ fill: "currentColor", stroke: "none" }}');

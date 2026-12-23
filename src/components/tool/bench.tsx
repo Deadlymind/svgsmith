@@ -169,9 +169,11 @@ export function Bench({ desk, item, outcome, last, doing, stops, looks, onCode }
     <div className="notice">
       <Scissors size={18} aria-hidden="true" />
       <p>{t("Taken out of the file: {items}", { items })}</p>
-      <button type="button" className="button small" title={last.takers.map((id) => t(stepName(id))).join(", ")} onClick={() => desk.set(({ plugins }) => ({ plugins: { ...plugins, ...Object.fromEntries(last.takers.map((id) => [id, false])) } }))}>
-        Keep them
-      </button>
+      {last.takers.length ? (
+        <button type="button" className="button small" title={last.takers.map((id) => t(stepName(id))).join(", ")} onClick={() => desk.set(({ plugins }) => ({ plugins: { ...plugins, ...Object.fromEntries(last.takers.map((id) => [id, false])) } }))}>
+          Put back
+        </button>
+      ) : null}
     </div>
   ) : null;
   const slow = doing ? (

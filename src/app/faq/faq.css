@@ -5,7 +5,8 @@
   grid-template-columns: minmax(260px, 30%) minmax(0, 1fr);
 }
 .faq-side {
-  padding: clamp(32px, 5vw, 72px) clamp(20px, 3vw, 48px) 40px var(--gutter);
+  padding-block: clamp(32px, 5vw, 72px) 40px;
+  padding-inline: var(--gutter) clamp(20px, 3vw, 48px);
   border-inline-end: 1px solid var(--ink);
 }
 .faq-side h1 {
@@ -32,7 +33,8 @@
   background: var(--sheet);
 }
 .faq-list section {
-  padding: clamp(36px, 5vw, 72px) var(--gutter) clamp(28px, 4vw, 56px) clamp(20px, 4vw, 72px);
+  padding-block: clamp(36px, 5vw, 72px) clamp(28px, 4vw, 56px);
+  padding-inline: clamp(20px, 4vw, 72px) var(--gutter);
 }
 .faq-list section + section {
   border-top: 1px solid var(--ink);
@@ -68,7 +70,8 @@
   font-variant-numeric: tabular-nums;
 }
 .weights :is(th, td) {
-  padding: 9px 0 17px 14px;
+  padding-block: 9px 17px;
+  padding-inline: 14px 0;
   text-align: end;
   font-weight: 400;
   vertical-align: bottom;

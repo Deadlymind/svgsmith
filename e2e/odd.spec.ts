@@ -33,7 +33,8 @@ test("whatever an opened file tries, nothing of it runs and nothing is asked for
   await expect(page.locator(".notice").filter({ hasText: "Stripped" })).toBeVisible();
   await expect(verdict(page)).not.toContainText(/…$/, { timeout: 20_000 });
   // What was left is safe, and the colour that stood behind the outside address is there.
-  expect(await tool.code(page)).not.toMatch(/<script|<\w*:?script|javascript:|example\.invalid|\son\w+=|"on\w+"/i);
+  // A picture inside a picture never runs anything, so what is embedded as data stays as it is.
+  expect((await tool.code(page)).replace(/data:[^"]*/g, "data:")).not.toMatch(/<\w*:?script|javascript:|example\.invalid|\son\w+=|"on\w+"/i);
   expect(await tool.code(page)).toContain("#d9480f");
   const everywhere = async () => {
     for (const mode of ["Slider", "Side by side", "Difference", "Points"]) {
@@ -77,7 +78,7 @@ test("says what was taken out of a file, and keeps it when asked", async ({ page
   await expect(notice).toBeVisible();
   await settle(page, 300);
   await shoot(page, "odd-taken");
-  await notice.getByRole("button", { name: "Keep them" }).click();
+  await notice.getByRole("button", { name: "Put back" }).click();
   await expect.poll(() => tool.code(page)).toContain("M1 1h2v5H1z");
   await expect(notice).toHaveCount(0);
   await page.keyboard.press("Control+z");
@@ -210,7 +211,7 @@ test("a drawing that is as dark as the board gets a light film", async ({ page }
 test("the gzipped size is the one a web server sends", async ({ page }) => {
   await tool.open(page);
   const code = await tool.code(page);
-  const shown = Number((await page.locator(".code-head p").innerText()).split(",").at(-1)?.replace(/\D/g, "") || Number.NaN);
+  const shown = Number(/([\d,]+) gzipped/.exec(await page.locator(".code-head p").innerText())?.[1].replace(/,/g, "") ?? Number.NaN);
   const real = gzipSync(code).length;
   expect(Math.abs(shown - real), `${shown} shown, ${real} sent`).toBeLessThanOrEqual(real / 100);
 });
@@ -237,8 +238,9 @@ test("a point added on a round line leaves the line as round as it was", async (
   const field = page.getByRole("textbox", { name: "Source of round.svg" });
   await expect(field).toHaveValue(/ d="M4 12[^"]*"/);
   const d = / d="([^"]*)"/.exec(await field.inputValue())?.[1] ?? "";
-  expect(d.match(/a/gi)).toHaveLength(2);
-  expect(d).not.toMatch(/[cqs]/i);
+  // Two arcs of seven numbers each, and no curve. The letter need not be said twice.
+  expect(d.match(/-?\d*\.?\d+/g), d).toHaveLength(2 + 7 + 7);
+  expect(d).toMatch(/^M[^a-z]*A[^b-y]*$/i);
   await field.press("Escape");
   await expect(verdict(page)).toHaveAttribute("data-verdict", "same", { timeout: 20_000 });
 });

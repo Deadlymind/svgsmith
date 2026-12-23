@@ -659,6 +659,9 @@
   .set-sprite {
     grid-template-columns: minmax(0, 1fr);
   }
+  .set-sprite pre {
+    white-space: pre-wrap;
+  }
   .out-from {
     grid-template-columns: minmax(0, 1fr);
   }

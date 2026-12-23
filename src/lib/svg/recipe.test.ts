@@ -30,6 +30,14 @@ describe("what the result must not lose", () => {
     expect(make(svg(shape())).taken).toEqual({});
   });
 
+  it("tells a shape that rounding made disappear from one that was hidden", () => {
+    const drawing = svg(`${shape()}<path fill="#00f" d="M30.1 4.1l.2.1-.1.2z"/><circle cx="9" cy="9" r="0"/>`);
+    const { taken, takers } = make(drawing, "default", { precision: 0 });
+    expect(taken).toEqual<Taken>({ shape: 1, speck: 1 });
+    expect(takers).toEqual(["removeHiddenElems"]);
+    expect(make(drawing).taken).toEqual<Taken>({ shape: 1 });
+  });
+
   it("keeps the blanks between words in the HTML of a foreignObject, also when the code is laid out", () => {
     const html = '<div xmlns="http://www.w3.org/1999/xhtml"><p>Hello <b>big</b> <i>wide</i> world, un<b>believ</b>able</p>\n  <pre>  a\n b </pre></div>';
     const source = svg(`<foreignObject width="40" height="20">${html}</foreignObject>`);

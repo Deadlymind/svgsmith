@@ -56,8 +56,8 @@ function sizeOf(node: XastNode): number {
  */
 export type Step = { id: string; saved: number };
 
-/** Whole elements that a step took out because nothing shows them, or because its switch says so. */
-export type Kind = "symbol" | "shape" | "text" | "image" | "link" | "title";
+/** Whole elements that a step took out because nothing shows them, or because its switch says so. A speck is a shape that rounding left without a size. */
+export type Kind = "symbol" | "shape" | "speck" | "text" | "image" | "link" | "title";
 export type Taken = Partial<Record<Kind, number>>;
 
 export type Run = {
@@ -68,7 +68,7 @@ export type Run = {
   /** The file is animated: a picture of it shows its first moment only. */
   moving: boolean;
   taken: Taken;
-  /** The steps that took them. */
+  /** The steps that took them, apart from the rounding. */
   takers: string[];
   /** Decimals that were kept on top of the chosen ones, because the drawing is tiny or enlarged later. */
   finer: number;
@@ -77,13 +77,19 @@ export type Run = {
 const TAKES = new Set(["removeUselessDefs", "removeUnknownsAndDefaults", "removeEditorsNSData", "removeHiddenElems", "removeOffCanvasPaths", "removeRasterImages", "removeTitle"]);
 const KINDS: Record<string, Kind> = { symbol: "symbol", text: "text", flowRoot: "text", image: "image", a: "link", title: "title", ...Object.fromEntries(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "use"].map((name) => [name, "shape"])) };
 
-function census(root: XastNode): Taken {
-  const count: Taken = {};
-  eachElement(root, ({ name }) => {
-    const kind = KINDS[name];
-    if (kind) count[kind] = (count[kind] ?? 0) + 1;
+function census(root: XastNode): Map<XastNode, Kind> {
+  const found = new Map<XastNode, Kind>();
+  eachElement(root, (element) => {
+    const kind = KINDS[element.name];
+    if (kind) found.set(element, kind);
   });
-  return count;
+  return found;
+}
+
+/** Nothing of the shape is left to draw: a size is zero, or the outline ends where it begins. */
+function isFlat({ name, attributes }: XastNode): boolean {
+  if (name === "path") return !/m[^a-z]*[a-z]/i.test(attributes.d ?? "");
+  return (name === "rect" ? ["width", "height"] : name === "circle" ? ["r"] : name === "ellipse" ? ["rx", "ry"] : []).some((side) => attributes[side] !== undefined && Number.parseFloat(attributes[side]) === 0);
 }
 
 /** Runs SVGO once and notes the size of the file after every step on the way. All steps add up to the whole saving. `tell` hears which step begins. */
@@ -97,12 +103,14 @@ export function run(optimize: Optimize, source: string, settings: Settings, tell
     const saved = new Map<string, number>();
     const taken: Taken = {};
     const takers = new Set<string>();
+    /** Shapes that had no size from the start. */
+    let flat: Set<XastNode> | null = null;
     let last = start;
     const note = (id: string, size: number) => {
       saved.set(id, (saved.get(id) ?? 0) + last - size);
       last = size;
     };
-    let before: Taken = {};
+    let before = new Map<XastNode, Kind>();
     const weigh = (id: string) => custom("weigh", (root) => note(id, sizeOf(root)));
     const config = buildConfig(skip.length ? { ...settings, plugins: { ...settings.plugins, ...Object.fromEntries(skip.map((id) => [id, false])) } } : settings, traits, (id, steps) => {
       const begin = tell ? [custom("tell", () => tell(id))] : [];
@@ -110,16 +118,19 @@ export function run(optimize: Optimize, source: string, settings: Settings, tell
       const first = custom("census", (root) => void (before = census(root)));
       const second = custom("census", (root) => {
         const now = census(root);
-        for (const kind of Object.keys(before) as Kind[]) {
-          const gone = (before[kind] ?? 0) - (now[kind] ?? 0);
-          if (gone <= 0) continue;
-          taken[kind] = (taken[kind] ?? 0) + gone;
-          takers.add(id);
+        for (const [element, kind] of before) {
+          if (now.has(element)) continue;
+          const lost = kind === "shape" && isFlat(element) && !flat?.has(element);
+          taken[lost ? "speck" : kind] = (taken[lost ? "speck" : kind] ?? 0) + 1;
+          if (!lost) takers.add(id);
         }
       });
       return [...begin, first, ...steps, second, weigh(id)];
     });
-    config.plugins?.unshift(weigh("blanks"));
+    const look = custom("look", (root) => {
+      flat ??= new Set([...census(root).keys()].filter(isFlat));
+    });
+    config.plugins?.unshift(look, weigh("blanks"));
     const output = freeBlanks(optimize(guarded, config).data);
     note("pretty", bytesOf(output));
     return { output, saved, taken, takers: [...takers] };
