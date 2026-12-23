@@ -13,7 +13,7 @@ export type Pixels = {
   patch: boolean;
   /** Neither of the two shows anything. */
   blank: boolean;
-  /** The original is nearly all of it as dark, or as light, as one of the two boards it can lie on. */
+  /** Much of the original is as dark, or nearly all of it as light, as one of the two boards it can lie on. */
   ink: "dark" | "light" | null;
   /** The changed pixels in magenta with a rim of one pixel, so that a single one can be seen. Everything else is see-through. */
   marks: Uint8ClampedArray<ArrayBuffer>;
@@ -46,6 +46,10 @@ function solid(data: Uint8ClampedArray): Uint8ClampedArray {
 /** Light as the eye sees it, from 0 to 1. */
 const light = (value: number) => (value / 255) ** 2.2;
 
+/**
+ * Most drawings are made for light pages, so one that is dark in large parts is better off on the light board. A light
+ * one often stands on a coloured ground of its own, and only needs the dark board when there is nothing but light.
+ */
 function inkOf(data: Uint8ClampedArray): Pixels["ink"] {
   let [all, dark, bright] = [0, 0, 0];
   for (let i = 0; i < data.length; i += 4) {
@@ -56,7 +60,7 @@ function inkOf(data: Uint8ClampedArray): Pixels["ink"] {
     if (seen < 0.08) dark += alpha;
     if (seen > 0.55) bright += alpha;
   }
-  return !all ? null : dark > all * 0.75 ? "dark" : bright > all * 0.9 ? "light" : null;
+  return !all ? null : dark > all * 0.4 && bright < dark / 2 ? "dark" : bright > all * 0.9 ? "light" : null;
 }
 
 /** Both pictures as RGBA, each `width` by `height`. */

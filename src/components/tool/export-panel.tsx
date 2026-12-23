@@ -59,9 +59,9 @@ function Background({ paint, onPaint, never = false }: { paint: Paint; onPaint: 
 }
 
 const FORMATS = [
-  { id: "png", label: "PNG", type: "image/png", ending: "png" },
-  { id: "jpeg", label: "JPEG", type: "image/jpeg", ending: "jpg" },
-  { id: "webp", label: "WebP", type: "image/webp", ending: "webp" },
+  { id: "png", label: "PNG", go: "Download PNG", type: "image/png", ending: "png" },
+  { id: "jpeg", label: "JPEG", go: "Download JPEG", type: "image/jpeg", ending: "jpg" },
+  { id: "webp", label: "WebP", go: "Download WebP", type: "image/webp", ending: "webp" },
 ] as const;
 const SCALES = [1, 2, 3, 4, 6, 8];
 
@@ -185,7 +185,7 @@ function ImageExport({ files, waiting }: Drawing) {
       )}
       {files.some(({ result }) => result.moving) ? <p className="note">Pictures show the drawing at rest, without its animation.</p> : null}
       <Out icon={Download} waiting={waiting} busy={busy} wrong={tooLarge ? t("Browsers cannot draw more than {limit} pixels per side.", { limit: amount(MAX_CANVAS_SIDE) }) : null} onGo={() => void make()}>
-        {one ? t(`Download ${format.label}`) : plural(files.length, "Download {count} image", "Download {count} images")}
+        {one ? t(format.go) : plural(files.length, "Download {count} image", "Download {count} images")}
         {one ? <span dir="ltr">{`${amount(size.width)} × ${amount(size.height)}`}</span> : null}
       </Out>
     </>

@@ -103,7 +103,7 @@ export const faq: { id: string; title: string; questions: Question[] }[] = [
       {
         id: "android",
         q: "What gets lost in an Android VectorDrawable?",
-        a: "The format knows paths, groups, fills, strokes, opacity and gradients. Text, bitmap images, filters, masks and patterns have no place in it. SVGSmith leaves them out and names each kind that is missing, so you find out before you build the app.",
+        a: "The format knows paths, groups, fills, strokes, opacity, clipping and gradients. Text, bitmap images, filters, masks and patterns have no place in it. SVGSmith leaves them out and names each kind that is missing, so you find out before you build the app.",
       },
     ],
   },

@@ -50,7 +50,11 @@ describe("comparePixels", () => {
     expect(compare(square(255, 250), square(255, 250)).ink).toBe("light");
     expect(compare(square(255, 128), square(255, 128)).ink).toBeNull();
     expect(compare(() => clear, () => clear).ink).toBeNull();
-    // Half black and half white is fine on both.
+    // Half black and half teal: on the dark board half of it would be gone.
+    const teal = [11, 122, 117, 255] as const;
+    expect(compare((x) => (x < 20 ? black : teal), (x) => (x < 20 ? black : teal)).ink).toBe("dark");
+    expect(compare((x) => (x < 10 ? black : teal), (x) => (x < 10 ? black : teal)).ink).toBeNull();
+    // Half black and half white loses as much on the one as on the other.
     const half: Paint = (x) => (x < 20 ? black : white);
     expect(compare(half, half).ink).toBeNull();
   });
