@@ -243,3 +243,16 @@ html[dir="rtl"] [data-slot="accordion-trigger-icon"] { margin-inline: auto 0; }
 html[dir="rtl"] [data-slot="switch"] { direction: ltr; }
 html[dir="rtl"] [data-slot="sheet-title"] { padding-inline-start: 2rem; }
 html[dir="rtl"] .tabular { unicode-bidi: isolate; }
+
+/* The names of the three profiles stay whole on phones. */
+@media (max-width: 379px) {
+  html:not([lang="en"]) .grid-cols-3 > button.px-2.py-2 {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 345px) {
+  html:not([lang="en"]) .grid-cols-3 > button.px-2.py-2 {
+    font-size: 11.5px;
+  }
+}
