@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcToCubics, decimalsOf, isSmooth, moveHandle, moveNode, outlines, parsePath, printPath, removeNode, splitAfter, toCubics } from "./path";
+import { arcToCubics, decimalsOf, isSmooth, moveHandle, moveNode, outlines, parsePath, printPath, removeNode, splitAfter, toCubics, longhand } from "./path";
 
 const again = (d: string) => printPath(parsePath(d).segments, 4);
 
@@ -124,6 +124,20 @@ describe("editing", () => {
     // The straight way back that only the z draws.
     next = splitAfter(next, { outline: 0, node: 6 });
     expect(outlines(next)[0].nodes[7]).toMatchObject({ x: 4, y: 4 });
+  });
+});
+
+describe("smooth curves", () => {
+  it("are written out with the control point they take from the curve before", () => {
+    // By hand: the first curve ends at (-3.27, 2.001) with its handle at (-2.012, 1.513), so the next one starts with (-1.258, 0.488).
+    const d = longhand("M0 0c-.922.846-2.012 1.513-3.27 2.001s-2.614.732-4.068.732");
+    expect(d).not.toMatch(/s/i);
+    const [, , second] = parsePath(d).segments;
+    expect([second.x1 + 3.27, second.y1 - 2.001].map((value) => Number(value.toFixed(6)))).toEqual([-1.258, 0.488]);
+    expect([second.x, second.y].map((value) => Number(value.toFixed(6)))).toEqual([-7.338, 2.733]);
+    // Nothing to take over: the point stands at the end itself.
+    expect(parsePath(longhand("M1 2h3s1 1 2 0")).segments[2]).toMatchObject({ x1: 4, y1: 2, x: 6, y: 2 });
+    expect(longhand("M1 2h3")).toBe("M1 2h3");
   });
 });
 

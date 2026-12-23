@@ -112,6 +112,43 @@ describe("style sheets", () => {
   });
 });
 
+describe("what a <use> hands down", () => {
+  const square = "M10 2h8v8h-8z";
+  const used = (inside: string, use: string) => body(svg(`<defs><g id="g">${inside}</g></defs><use href="#g" ${use}/>`));
+
+  it("does not reach a shape that says it is black, or as thin as usual", () => {
+    // On their own both values could go, for black and 1 are what a browser takes anyway.
+    expect(used(`<path fill="#000" d="${square}"/>${shape("", 20)}`, 'fill="red"').match(/<path fill="#000"/g)).toHaveLength(1);
+    expect(used(`<path fill="none" stroke="red" stroke-width="1" d="M1 1h7"/><path fill="none" stroke="red" d="M1 9h7"/>`, 'stroke-width="5"').match(/stroke-width="1"/g)).toHaveLength(1);
+    expect(body(svg(`<g fill="red"><g id="x"><path fill="red" d="${square}"/>${shape("", 20)}</g></g><use href="#x" y="9" fill="#00f"/>`))).toMatch(/<path fill="red"[^>]*><path (?!fill)/);
+  });
+
+  it("does not change when the colour of two shapes is alike", () => {
+    // The shared red may not move up to the group: the copies are drawn outside of it.
+    const output = body(svg(`<g><path id="a" fill="red" d="${square}"/><path id="b" fill="red" d="M20 2h8v8h-8z"/></g><use href="#a" y="9"/><use href="#b" y="9"/>`));
+    expect(output.match(/<path[^>]*fill="red"/g)).toHaveLength(2);
+  });
+
+  it("gives an outline its last side, although the shape by itself has no line", () => {
+    const output = used('<path d="M2 2L20 2L11 18Z"/>', 'fill="none" stroke="red" stroke-width="3"');
+    expect(output).toMatch(/ d="[^"]*z"/i);
+  });
+
+  it("is not known in a library, where the page decides", () => {
+    const sheet = '<symbol id="s" viewBox="0 0 24 24"><path fill="#000" d="M1 1h2v2H1z"/><path d="M12 2l10 6-10 6L2 8z"/></symbol>';
+    expect(body(svg(sheet, 'width="0" height="0"'))).toMatch(/<path fill="#000"[^>]*><path (?!fill)/);
+  });
+});
+
+describe("lines", () => {
+  it("of two shapes stay two, where the second lies over the first", () => {
+    const line = (x: number, more = "") => `<path fill="red" stroke="#000" stroke-width="6" ${more} d="M${x} 4h10v10h-10z"/>`;
+    expect(body(svg(line(4) + line(15))).match(/<path/g)).toHaveLength(2);
+    const thin = 'fill="none" stroke="#000" stroke-opacity=".5" stroke-width="6"';
+    expect(body(svg(`<path ${thin} d="M4 4h10v10"/><path ${thin} d="M15 4h10v10"/>`)).match(/<path/g)).toHaveLength(2);
+  });
+});
+
 describe("numbers", () => {
   it("keeps more digits where the drawing is tiny or enlarged later", () => {
     const tiny = make(svg('<path d="M.01234 .02345L.08765 .07654L.05432 .01111z"/>', 'viewBox="0 0 .1 .1"'));

@@ -194,6 +194,8 @@ export function transformSvg(source: string, turn: Turn): string {
       root.setAttribute("viewBox", `0 0 ${num(h)} ${num(w)}`);
       const width = root.getAttribute("width");
       const height = root.getAttribute("height");
+      // A share of the page is a share of the page however the drawing is turned.
+      if (width?.includes("%") || height?.includes("%")) return;
       if (height !== null) root.setAttribute("width", height);
       else root.removeAttribute("width");
       if (width !== null) root.setAttribute("height", width);

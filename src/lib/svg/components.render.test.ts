@@ -16,10 +16,10 @@ function draw(code: string, props: Record<string, unknown>): string {
   return renderToStaticMarkup(createElement(made.exports.default, props));
 }
 
-/** Without what may differ: the order of attributes and the blanks in a style. */
+/** Without what may differ: the order of attributes and of a style, and the blanks in it. */
 function plain(node: XmlNode | null): unknown {
   if (node === null || typeof node === "string") return node?.replace(/\s+/g, " ").trim();
-  const attributes = node.attributes.map(([name, value]) => [name, name === "style" ? value.split(";").flatMap((one) => one.replace(/\s+/g, "") || []).join(";") : value]);
+  const attributes = node.attributes.map(([name, value]) => [name, name === "style" ? value.split(";").flatMap((one) => one.replace(/\s+/g, "") || []).sort().join(";") : value]);
   return [node.name, Object.fromEntries(attributes.sort(([a], [b]) => a.localeCompare(b))), ...node.children.map(plain).filter(Boolean)];
 }
 
@@ -32,11 +32,22 @@ const files: [name: string, source: string][] = [
   ["styles of every kind", svg('<path style="fill:#f00;stroke-width:2px;-webkit-mask-image:none;--own-value:3;opacity:.4" d="M0 0h1" data-part="x" aria-hidden="true" tabindex="0" class="a b"/>')],
 ];
 
+/** Two components on one page must not take each other's gradients and rules: what a file refers to gets the name of the component in front. */
+function renamed(source: string): string {
+  const all = (pattern: RegExp) => new Set([...source.matchAll(pattern)].map(([, name]) => name));
+  const [ids, classes, motions] = [all(/(?:href="|url\()#([\w-]+)/g), all(/\.([a-z][\w-]*)(?=\s*\{)/g), all(/@keyframes ([\w-]+)/g)];
+  const own = (names: Set<string>, name: string) => (names.has(name) ? `Drawing-${name}` : name);
+  return source
+    .replace(/(\sid="|href="#|url\(#)([\w-]+)/g, (_, before: string, id: string) => before + own(ids, id))
+    .replace(/(\sclass=")([^"]*)/g, (_, before: string, names: string) => before + names.split(" ").map((name) => own(classes, name)).join(" "))
+    .replace(/<style[\s\S]*?<\/style>/g, (sheet) => sheet.replace(/\.([a-z][\w-]*)(?=\s*\{)/g, (_, name: string) => `.${own(classes, name)}`).replace(/(@keyframes |animation: )([\w-]+)/g, (_, before: string, name: string) => before + own(motions, name)));
+}
+
 describe("a React component, drawn by React", () => {
   it.each(files)("gives back %s", (_, source) => {
     const code = toComponent(source, "react", { name: "Drawing", typescript: true, spreadProps: true, currentColor: false, emSize: false });
     // What only a drawing program understands is left out on purpose.
-    const wanted = source.replace(/<metadata[\s\S]*?<\/metadata>|<hw:[^>]*\/>/g, "").replace(/\s(?!xlink:|xml:|xmlns:xlink)[\w-]+:[\w-]+="[^"]*"/g, "");
+    const wanted = renamed(source).replace(/<metadata[\s\S]*?<\/metadata>|<hw:[^>]*\/>/g, "").replace(/\s(?!xlink:|xml:|xmlns:xlink)[\w-]+:[\w-]+="[^"]*"/g, "");
     expect(plain(readTree(draw(code, {})))).toEqual(plain(readTree(wanted)));
   });
 
