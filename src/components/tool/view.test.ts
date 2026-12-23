@@ -39,5 +39,7 @@ describe("view", () => {
 
   it("writes as many decimals as a pixel is worth", () => {
     expect([1 / 17, 0.5, 1, 3, 1 / 400].map(digitsAt)).toEqual([2, 1, 0, 0, 3]);
+    // A drawing that is 0.0024 units wide, on a board of 600 pixels: a pixel is 0.000004 units.
+    expect(digitsAt(0.0024 / 600)).toBe(6);
   });
 });

@@ -2,7 +2,7 @@ import { normalizeColor } from "./color";
 import { settled } from "./drawing";
 import { followText, inThePicture } from "./follow";
 import { applyChanges, inherited, localName, readMarkup } from "./markup";
-import { num, parseLength, parseSvg, readDimensions, serializeSvg, SVG_NS, type ViewBox } from "./parse";
+import { finerBy, num, parseLength, parseSvg, readDimensions, serializeSvg, SVG_NS, type ViewBox } from "./parse";
 
 /** Parses, lets `change` rewrite the document, and returns the new markup. */
 function rewrite(source: string, change: (doc: XMLDocument, root: SVGSVGElement) => void): string {
@@ -104,33 +104,38 @@ export function toCurrentColor(source: string): string {
 // ---------------------------------------------------------------------------------------------
 // viewBox
 
+/** Numbers for a drawing of this size. */
+const exactly = (value: number, ...sides: number[]) => num(value, 4 + finerBy(...sides));
+
 /** Reads the viewBox, creating one from width and height when the file has none. */
 function ensureViewBox(root: SVGSVGElement): ViewBox {
   const dims = readDimensions(root);
   if (!dims.viewBox) {
     if (!dims.hasWidth || !dims.hasHeight) throw new Error("This SVG has neither a viewBox nor a width and height, so there is no area to work with.");
-    root.setAttribute("viewBox", `0 0 ${num(dims.width)} ${num(dims.height)}`);
+    root.setAttribute("viewBox", `0 0 ${exactly(dims.width, dims.width, dims.height)} ${exactly(dims.height, dims.width, dims.height)}`);
   }
   return dims.box;
 }
+
+const sideOf = (value: number) => num(value, 3 + finerBy(value));
 
 function applyViewBox(root: SVGSVGElement, next: ViewBox) {
   if (!(next.width > 0 && next.height > 0)) throw new Error("The viewBox needs a width and height above zero.");
   const dims = readDimensions(root);
   const previous = ensureViewBox(root);
-  root.setAttribute("viewBox", [next.x, next.y, next.width, next.height].map((n) => num(n)).join(" "));
+  root.setAttribute("viewBox", [next.x, next.y, next.width, next.height].map((n) => exactly(n, next.width, next.height)).join(" "));
   // Keep the same number of pixels per unit, so cropping does not stretch or rescale the artwork.
   const widthUnit = /[a-z%]+\s*$/i.exec(root.getAttribute("width") ?? "")?.[0] ?? "";
   const heightUnit = /[a-z%]+\s*$/i.exec(root.getAttribute("height") ?? "")?.[0] ?? "";
   if (dims.hasWidth && !/%/.test(widthUnit)) {
     const perUnit = dims.width / previous.width;
     const factor = parseLength(`1${widthUnit.trim()}`) ?? 1;
-    root.setAttribute("width", `${num((next.width * perUnit) / factor, 3)}${widthUnit.trim()}`);
+    root.setAttribute("width", `${sideOf((next.width * perUnit) / factor)}${widthUnit.trim()}`);
   }
   if (dims.hasHeight && !/%/.test(heightUnit)) {
     const perUnit = dims.height / previous.height;
     const factor = parseLength(`1${heightUnit.trim()}`) ?? 1;
-    root.setAttribute("height", `${num((next.height * perUnit) / factor, 3)}${heightUnit.trim()}`);
+    root.setAttribute("height", `${sideOf((next.height * perUnit) / factor)}${heightUnit.trim()}`);
   }
 }
 
@@ -186,12 +191,12 @@ export function transformSvg(source: string, turn: Turn): string {
         break;
     }
     const group = doc.createElementNS(SVG_NS, "g");
-    group.setAttribute("transform", `matrix(${matrix.map((n) => num(n)).join(" ")})`);
+    group.setAttribute("transform", `matrix(${matrix.map((n) => exactly(n, w, h)).join(" ")})`);
     const drawn = Array.from(root.childNodes).filter((node) => !(node.nodeType === Node.ELEMENT_NODE && NOT_DRAWN.has((node as Element).localName)));
     for (const node of drawn) group.appendChild(node);
     root.appendChild(group);
     if (quarter) {
-      root.setAttribute("viewBox", `0 0 ${num(h)} ${num(w)}`);
+      root.setAttribute("viewBox", `0 0 ${exactly(h, w, h)} ${exactly(w, w, h)}`);
       const width = root.getAttribute("width");
       const height = root.getAttribute("height");
       // A share of the page is a share of the page however the drawing is turned.
@@ -212,7 +217,7 @@ function scaleWidth(value: string, change: (width: number) => number): string | 
   if (!match) return null;
   const next = change(Number(match[1]));
   if (!Number.isFinite(next) || next < 0) return null;
-  return `${num(next)}${match[2]}`;
+  return `${exactly(next, next)}${match[2]}`;
 }
 
 const DRAWN = /^(?:path|rect|circle|ellipse|line|polyline|polygon|text|tspan|use)$/;

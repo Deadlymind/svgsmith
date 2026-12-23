@@ -61,10 +61,17 @@ describe("grips", () => {
 });
 
 describe("marks", () => {
+  it("stand in their places in a drawing that is a hundredth of a unit wide", () => {
+    // 0.0041 of 0.02 are 205 of 1000. Three decimals of a unit would have put this point at 200.
+    expect(marksToPaths([{ x: 0.0041, y: 0.0092, handles: [] }], { x: 0, y: 0, width: 0.02, height: 0.02 }).points).toBe("M205 460h.001");
+  });
+
   it("become three paths and glide from the nearest old place", () => {
     const now = marksOf(read('<path d="M0 0C0 4 4 4 4 0"/>'));
     expect(now).toHaveLength(2);
-    expect(marksToPaths(now)).toEqual({ points: "M0 0h.001M4 0h.001", tips: "M0 4h.001M4 4h.001", lines: "M0 0L0 4M4 0L4 4" });
+    // The box always counts a thousand across: 4 of 20 are 200 of 1000.
+    expect(marksToPaths(now, { x: 0, y: 0, width: 20, height: 10 })).toEqual({ points: "M0 0h.001M200 0h.001", tips: "M0 200h.001M200 200h.001", lines: "M0 0L0 200M200 0L200 200" });
+    expect(marksToPaths(now, { x: -4, y: -1, width: 10, height: 10 }).points).toBe("M400 100h.001M800 100h.001");
     const before = marksOf(read('<path d="M.4.4L3.6.2"/>'));
     const from = startOf(now, before);
     expect(from[0]).toMatchObject({ x: 0.4, y: 0.4 });

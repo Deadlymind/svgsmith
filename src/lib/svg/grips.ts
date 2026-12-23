@@ -1,6 +1,7 @@
 /** Everything in a drawing that can be taken hold of, and what happens when it is moved. */
 import { type DrawnShape, type Drawing, pointsOf, removeShape, roundOf, shapeAt, toShape, writeRound, writeShape } from "./drawing";
 import { type Point, scaleOf } from "./matrix";
+import type { ViewBox } from "./parse";
 import { type Handle, moveHandle, moveNode, type NodeRef, removeNode, splitAfter } from "./path";
 
 export type Grip = Point & { shape: number; ref: NodeRef; part: "node" | Handle };
@@ -107,19 +108,24 @@ export function marksOf(drawing: Drawing, only?: number | null): Mark[] {
   return marks;
 }
 
+/** What stands across the marks from one side to the other, whatever the units of the drawing are. */
+export const MARKS_ACROSS = 1000;
 const n = (value: number) => String(Math.round(value * 1000) / 1000);
 
 /**
  * All marks as three paths, so that hundreds of them cost no more than three elements. A line that is as
- * good as no line at all is painted as a dot, or as a square with square ends.
+ * good as no line at all is painted as a dot, or as a square with square ends. The box is always equally wide
+ * here: a drawing that is a hundredth of a unit wide gets its marks in the right places, too.
  */
-export function marksToPaths(marks: readonly Mark[]): { points: string; tips: string; lines: string } {
+export function marksToPaths(marks: readonly Mark[], box: ViewBox): { points: string; tips: string; lines: string } {
+  const scale = MARKS_ACROSS / box.width;
+  const at = ({ x, y }: Point) => `${n((x - box.x) * scale)} ${n((y - box.y) * scale)}`;
   let [points, tips, lines] = ["", "", ""];
-  for (const { x, y, handles } of marks) {
-    points += `M${n(x)} ${n(y)}h.001`;
-    for (const handle of handles) {
-      lines += `M${n(x)} ${n(y)}L${n(handle.x)} ${n(handle.y)}`;
-      tips += `M${n(handle.x)} ${n(handle.y)}h.001`;
+  for (const mark of marks) {
+    points += `M${at(mark)}h.001`;
+    for (const handle of mark.handles) {
+      lines += `M${at(mark)}L${at(handle)}`;
+      tips += `M${at(handle)}h.001`;
     }
   }
   return { points, tips, lines };

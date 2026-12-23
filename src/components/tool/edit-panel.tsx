@@ -9,7 +9,7 @@ import { type Names, readNames, writeNames } from "@/lib/svg/access";
 import { normalizeColor } from "@/lib/svg/color";
 import { traitsOf } from "@/lib/svg/traits";
 import { changeStrokeWidth, type ColorUse, getViewBox, listColors, padViewBox, replaceColor, setViewBox, toCurrentColor, transformSvg, type Turn } from "@/lib/svg/edit";
-import { num, type ViewBox } from "@/lib/svg/parse";
+import { finerBy, num, type ViewBox } from "@/lib/svg/parse";
 import { boundsOf, readDrawing, snapBox, sticksOut } from "@/lib/svg/drawing";
 import { contentBounds } from "@/lib/svg/raster";
 import type { Desk, Item } from "./use-work";
@@ -108,6 +108,7 @@ export function EditPanel({ desk, item }: Props) {
   const colours = useMemo(() => listColors(source), [source]);
   const box = useMemo(() => getViewBox(source), [source]);
   const names = useMemo(() => readNames(source), [source]);
+  const digits = 4 + (box ? finerBy(box.width, box.height) : 0);
   const outside = useMemo(() => {
     const drawing = readDrawing(source);
     return drawing !== null && sticksOut(drawing.box, boundsOf(drawing));
@@ -134,7 +135,8 @@ export function EditPanel({ desk, item }: Props) {
     try {
       const drawing = readDrawing(source);
       const bounds = snapBox(await contentBounds(source), drawing && boundsOf(drawing));
-      attempt(() => setViewBox(source, bounds), t("viewBox cropped to {width} × {height}", { width: num(bounds.width), height: num(bounds.height) }), traitsOf(source).moving ? t("Measured at rest: look whether the animation still has room.") : undefined);
+      const [width, height] = [bounds.width, bounds.height].map((value) => num(value, 4 + finerBy(bounds.width, bounds.height)));
+      attempt(() => setViewBox(source, bounds), t("viewBox cropped to {width} × {height}", { width, height }), traitsOf(source).moving ? t("Measured at rest: look whether the animation still has room.") : undefined);
     } catch (error) {
       toast.error(messageOf(error, "The content could not be measured."));
     } finally {
@@ -205,7 +207,7 @@ export function EditPanel({ desk, item }: Props) {
             {SIDES.map(([key, label]) => (
               <label key={key}>
                 <span>{t(label)}</span>
-                <NumberField value={box[key]} digits={4} min={key === "width" || key === "height" ? 0.0001 : undefined} onValue={(value) => side(key, value)} />
+                <NumberField value={box[key]} digits={digits} min={key === "width" || key === "height" ? 10 ** -digits : undefined} onValue={(value) => side(key, value)} />
               </label>
             ))}
           </div>
@@ -221,7 +223,7 @@ export function EditPanel({ desk, item }: Props) {
           <label className="grow" htmlFor={`${id}-pad`}>
             Padding (units)
           </label>
-          <NumberField id={`${id}-pad`} value={padding} digits={4} onValue={setPadding} />
+          <NumberField id={`${id}-pad`} value={padding} digits={digits} onValue={setPadding} />
           <button
             type="button"
             className="button small"

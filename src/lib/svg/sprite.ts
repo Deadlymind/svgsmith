@@ -3,7 +3,7 @@ import { groundOf, rootMatrix } from "./drawing";
 import { followText, onlyColour } from "./follow";
 import { inSelector, moveIn, plainNames } from "./house";
 import { applyChanges, attribute, encodeAttribute, inside, localName, type Markup, readMarkup } from "./markup";
-import { num, parseLength, parseViewBox } from "./parse";
+import { finerBy, num, parseLength, parseViewBox } from "./parse";
 
 export type SpriteFile = { name: string; svg: string };
 export type SpriteSymbol = {
@@ -84,7 +84,8 @@ function drawnIn(markup: Markup, content: string, box: { x: number; y: number; w
   const { root } = markup;
   const matrix = rootMatrix(root);
   const ground = groundOf(root);
-  const behind = ground ? `<rect x="${num(box.x)}" y="${num(box.y)}" width="${num(box.width)}" height="${num(box.height)}" fill="${encodeAttribute(ground)}" stroke="none"/>` : "";
+  const exact = 4 + finerBy(box.width, box.height);
+  const behind = ground ? `<rect x="${num(box.x, exact)}" y="${num(box.y, exact)}" width="${num(box.width, exact)}" height="${num(box.height, exact)}" fill="${encodeAttribute(ground)}" stroke="none"/>` : "";
   const moved = matrix.every((value, index) => value === [1, 0, 0, 1, 0, 0][index]) ? content : `<g transform="matrix(${matrix.map((value) => num(value, 6)).join(" ")})">${content}</g>`;
   return behind + moved;
 }
@@ -121,7 +122,7 @@ export function toSprite(files: readonly SpriteFile[], { prefix, currentColor }:
     }
     for (const one of ready.root.attributes) if (one.name.startsWith("xmlns:") && !spaces.has(one.name)) spaces.set(one.name, one.value);
     const room = box ?? { x: 0, y: 0, width: w ?? 0, height: h ?? 0 };
-    const viewBox = [room.x, room.y, room.width, room.height].map((value) => num(value)).join(" ");
+    const viewBox = [room.x, room.y, room.width, room.height].map((value) => num(value, 4 + finerBy(room.width, room.height))).join(" ");
     const { before, content } = counted(ready);
     const text = `${before}<symbol id="${encodeAttribute(id)}" viewBox="${viewBox}"${looksOf(ready)}>${drawnIn(ready, content, room)}</symbol>`;
     const [width, height] = [w ?? (box && h ? (h * box.width) / box.height : box?.width) ?? 24, h ?? (box && w ? (w * box.height) / box.width : box?.height) ?? 24];
@@ -134,7 +135,7 @@ export function toSprite(files: readonly SpriteFile[], { prefix, currentColor }:
 
 /** One symbol as a picture of its own, drawn through the same <use> a page would write. `whole` has all the others around it, as on a page. */
 export function symbolPicture(sprite: Sprite, symbol: SpriteSymbol, { color = symbol.colour, whole = false } = {}): string {
-  const [width, height] = [num(symbol.width), num(symbol.height)];
+  const [width, height] = [symbol.width, symbol.height].map((value) => num(value, 4 + finerBy(symbol.width, symbol.height)));
   const sheet = whole ? sprite.symbols.map(({ markup }) => markup).join("") : symbol.markup;
   return `${sprite.head.slice(0, -1)} viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" color="${color}">${sheet}<use href="#${encodeAttribute(symbol.id)}"/></svg>`;
 }

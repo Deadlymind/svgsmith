@@ -107,4 +107,11 @@ describe("title and description", () => {
     expect(next).not.toMatch(/role=|aria-label|<desc>/);
     expect(writeNames('<svg xmlns="http://www.w3.org/2000/svg"/>', { title: "A", description: "", decorative: false })).toBe('<svg role="img" xmlns="http://www.w3.org/2000/svg"><title>A</title></svg>');
   });
+
+  it("keeps the numbers of a tiny icon", () => {
+    const tiny = toSprite([{ name: "tiny.svg", svg: icon('<path d="M.0041 .0042h.01"/>', 'viewBox="0 0 .02437 .02437" style="background:#ff0000"') }], options);
+    expect(tiny.symbols[0].viewBox).toBe("0 0 0.02437 0.02437");
+    expect(tiny.symbols[0].markup).toContain('width="0.02437" height="0.02437"');
+    expect(symbolPicture(tiny, tiny.symbols[0])).toContain('viewBox="0 0 0.02437 0.02437" width="0.02437" height="0.02437"');
+  });
 });

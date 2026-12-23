@@ -1,6 +1,6 @@
 "use client";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { between, type Mark, marksToPaths, startOf } from "@/lib/svg/grips";
+import { between, type Mark, MARKS_ACROSS, marksToPaths, startOf } from "@/lib/svg/grips";
 import type { ViewBox } from "@/lib/svg/parse";
 import "./marks.css";
 
@@ -31,9 +31,9 @@ export function useGlide(marks: Mark[], on: boolean): Mark[] {
 
 /** Points as squares, handles as discs on thin lines. The sizes are pixels of the screen at any zoom. */
 export const Marks = memo(function Marks({ marks, box, quiet = false }: { marks: Mark[]; box: ViewBox; quiet?: boolean }) {
-  const { points, tips, lines } = useMemo(() => marksToPaths(marks), [marks]);
+  const { points, tips, lines } = useMemo(() => marksToPaths(marks, box), [marks, box]);
   return (
-    <svg className="marks" data-quiet={quiet || undefined} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`} preserveAspectRatio="none" aria-hidden="true">
+    <svg className="marks" data-quiet={quiet || undefined} viewBox={`0 0 ${MARKS_ACROSS} ${(MARKS_ACROSS * box.height) / box.width}`} preserveAspectRatio="none" aria-hidden="true">
       <path className="marks-line" d={lines} />
       <path className="marks-tip under" d={tips} />
       <path className="marks-tip" d={tips} />

@@ -46,4 +46,4 @@ export function gridStep(pixelsPerUnit: number, apart = 7): number {
 }
 
 /** Decimals that make a difference when something is moved by hand at this zoom. */
-export const digitsAt = (unitsPerPixel: number): number => clamp(Math.ceil(-Math.log10(Math.max(unitsPerPixel, 1e-9)) - 1e-9), 0, 4);
+export const digitsAt = (unitsPerPixel: number): number => clamp(Math.ceil(-Math.log10(Math.max(unitsPerPixel, 1e-9)) - 1e-9), 0, 8);

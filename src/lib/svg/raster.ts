@@ -50,14 +50,17 @@ export function atRest(svg: string): string {
 
 /**
  * Gives the root element explicit pixel dimensions. Without them browsers disagree about the
- * size of the image (and Firefox refuses to draw it to a canvas at all).
+ * size of the image (and Firefox refuses to draw it to a canvas at all). A picture with a side of
+ * less than half a pixel is not drawn either, so a tiny drawing is made larger before.
  */
 function prepare(svg: string): Prepared {
   const parsed = parseSvg(ensureXmlns(svg));
   if (!parsed.ok) throw new Error(parsed.message);
-  const { width, height } = readDimensions(parsed.root);
-  parsed.root.setAttribute("width", num(width));
-  parsed.root.setAttribute("height", num(height));
+  const { width, height, viewBox } = readDimensions(parsed.root);
+  const larger = Math.max(1, 1 / Math.min(width, height));
+  if (larger > 1 && !viewBox) parsed.root.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  parsed.root.setAttribute("width", num(width * larger));
+  parsed.root.setAttribute("height", num(height * larger));
   holdStill(parsed.doc, parsed.root);
   return { svg: serializeSvg(parsed.doc), width, height };
 }

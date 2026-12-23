@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { type Drawing, readDrawing, shapeAt } from "@/lib/svg/drawing";
 import { addAfter, type Grip, gripsOf, type Mark, marksOf, moveGrip, nearestGrip, removeGrip, sameGrip } from "@/lib/svg/grips";
+import { finerBy } from "@/lib/svg/parse";
 
 /** "new" is a step of its own in the history, "on" goes on with the last one, "nudge" joins a row of small steps. */
 export type How = "new" | "on" | "nudge";
@@ -46,7 +47,7 @@ export type Points = {
 
 const none: Mark[] = [];
 
-export function usePoints({ source, output, digits, change, only = null, most = Number.POSITIVE_INFINITY }: Options): Points {
+export function usePoints({ source, output, digits: usual, change, only = null, most = Number.POSITIVE_INFINITY }: Options): Points {
   const drawing = useMemo(() => readDrawing(source), [source]);
   const shown = useMemo(() => (output === source ? drawing : readDrawing(output)), [drawing, output, source]);
   // The topmost shapes come first, so that of two points in the same place the visible one is taken.
@@ -63,6 +64,8 @@ export function usePoints({ source, output, digits, change, only = null, most = 
   const run = useRef<{ drawing: Drawing; grip: Grip; dx: number; dy: number; moved: boolean } | null>(null);
 
   const far = drawing ? Math.hypot(drawing.box.width, drawing.box.height) : 1;
+  const finer = drawing ? finerBy(drawing.box.width, drawing.box.height) : 0;
+  const digits = usual + finer;
   const nearestOf = useCallback((list: readonly Grip[], grip: Grip, reach: number) => nearestGrip(list.filter((one) => one.part === grip.part).reverse(), grip.x, grip.y, reach), []);
   const held = useMemo(() => (chosen ? (own.find((grip) => sameGrip(grip, chosen)) ?? null) : null), [own, chosen]);
   const seen = useMemo(() => (held && !moving && only === null ? (nearestOf(grips, held, far * 0.06) ?? held) : held), [held, moving, only, grips, nearestOf, far]);
@@ -101,10 +104,10 @@ export function usePoints({ source, output, digits, change, only = null, most = 
       setMoving(false);
     },
     nudge: (x, y) => {
-      if (drawing && held) change(moveGrip(drawing, held, held.x + x, held.y + y, Math.max(digits, 4)), "nudge");
+      if (drawing && held) change(moveGrip(drawing, held, held.x + x, held.y + y, Math.max(digits, 4 + finer)), "nudge");
     },
     place: (x, y) => {
-      if (drawing && held) change(moveGrip(drawing, held, x, y, 4), "nudge");
+      if (drawing && held) change(moveGrip(drawing, held, x, y, 4 + finer), "nudge");
     },
     remove: () => {
       if (!drawing || !held) return;

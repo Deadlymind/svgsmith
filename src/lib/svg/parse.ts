@@ -174,3 +174,6 @@ export function num(value: number, digits = 4): string {
   const rounded = Number(value.toFixed(digits));
   return Object.is(rounded, -0) ? "0" : String(rounded);
 }
+
+/** So many decimals more than usual are worth writing, because the whole drawing is smaller than one unit. */
+export const finerBy = (...sides: readonly number[]): number => Math.max(0, Math.ceil(-Math.log10(Math.max(...sides) || 1)));

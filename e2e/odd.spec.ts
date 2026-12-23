@@ -245,6 +245,45 @@ test("a point added on a round line leaves the line as round as it was", async (
   await expect(verdict(page)).toHaveAttribute("data-verdict", "same", { timeout: 20_000 });
 });
 
+test("a drawing smaller than half a pixel is compared, edited and exported like any other", async ({ page }) => {
+  await tool.open(page);
+  await tool.give(page, { "tiny.svg": svg('<path fill="#0b7a75" d="M.0043 .0043h.0154v.0154h-.0154z"/>', 'viewBox="0 0 .024 .024"') });
+  await expect(page.getByRole("textbox", { name: "Name of the file" })).toHaveValue("tiny.svg");
+  await expect(verdict(page)).toHaveAttribute("data-verdict", "same", { timeout: 20_000 });
+
+  // The corners are 0.0154 of 0.024 units apart, and that is where their marks stand.
+  const [one, two] = await tool.points(page);
+  const across = (await page.locator(".canvas svg.marks").last().boundingBox())?.width ?? 0;
+  expect((two.x - one.x) / across).toBeCloseTo(0.0154 / 0.024, 3);
+  await page.mouse.click(one.x, one.y);
+  const point = page.getByRole("group", { name: "Point" });
+  await expect(point.getByLabel("X")).toHaveValue("0.0043");
+  await page.keyboard.press("ArrowRight");
+  await expect(point.getByLabel("X")).not.toHaveValue("0.0043");
+  await page.keyboard.press("Control+z");
+  await expect(point.getByLabel("X")).toHaveValue("0.0043");
+  await page.keyboard.press("Escape");
+
+  // A picture 200 pixels wide shows a square of 128.33 pixels.
+  await tool.drawer(page, "Export");
+  const drawer = page.locator(".drawer");
+  await drawer.getByLabel("Width (px)").fill("200");
+  const picture = await contentOf(await tool.save(page, /^Download PNG/));
+  const painted = await page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d") as OffscreenCanvasRenderingContext2D;
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height).data.filter((value, index) => index % 4 === 3 && value > 127).length;
+  }, picture.toString("base64"));
+  expect(Math.sqrt(painted)).toBeCloseTo((0.0154 / 0.024) * 200, 0);
+
+  await tool.drawer(page, "Edit");
+  await drawer.getByRole("button", { name: "Crop to content" }).click();
+  await expect(drawer.getByLabel("Left", { exact: true })).toHaveValue("0.0043");
+  await expect(drawer.getByLabel("Width", { exact: true }).first()).toHaveValue("0.0154");
+  await expect(verdict(page)).toHaveAttribute("data-verdict", "same", { timeout: 20_000 });
+});
+
 test("the Android export names everything it had to leave out", async ({ page }) => {
   await tool.open(page);
   await tool.give(page, { "rich.svg": svg('<filter id="f"><feGaussianBlur stdDeviation="1"/></filter><path filter="url(#f)" fill="#0b7a75" d="M3 3h9v9z"/><path fill="none" stroke="#d9480f" stroke-dasharray="2 1" d="M3 20h18"/><text x="3" y="16" font-size="4">word</text>') });

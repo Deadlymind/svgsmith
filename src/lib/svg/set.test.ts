@@ -86,4 +86,18 @@ describe("matchFile", () => {
     const matched = matchFile(styled, report.common, TRAITS);
     expect(checkSet(files([...good, matched]))?.findings).toEqual([]);
   });
+
+  it("tells icons apart that are drawn in hundredths of a unit", () => {
+    const small = (side: string, body: string) => icon(body, `viewBox="0 0 ${side} ${side}" fill="#0b7a75"`);
+    const list = [small(".024", '<path d="M.003 .003h.018v.018h-.018z"/>'), small(".024", '<path d="M.003 .003h.018v.018z"/>'), small(".032", '<path d="M.004 .004h.024v.024h-.024z"/>')];
+    const report = checkSet(files(list));
+    if (!report) throw new Error("No report");
+    expect(report.findings.filter(({ trait }) => trait === "box")).toMatchObject([{ is: "0 0 0.032 0.032", should: "0 0 0.024 0.024" }]);
+    const drawing = readDrawing(matchFile(list[2], report.common, ["box"]));
+    expect(drawing?.box).toEqual({ x: 0, y: 0, width: 0.024, height: 0.024 });
+    // Three quarters of the old size, in the middle of the new box.
+    const bounds = drawing && boundsOf(drawing);
+    expect(bounds?.x).toBeCloseTo(0.003, 6);
+    expect(bounds?.width).toBeCloseTo(0.018, 6);
+  });
 });

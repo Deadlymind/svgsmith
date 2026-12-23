@@ -1,7 +1,7 @@
 // The settings of the optimiser, changed in one design and looked for in the other. Runs with both designs behind the
 // real web server. The classic design keeps no files: whatever is open there is gone when its page closes.
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { listen, open, stored } from "./both/steps";
+import { button, listen, open, shows, stored } from "./both/steps";
 
 const icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><!-- made by hand --><path fill="#0b7a75" d="M4.123456 4h15v15z"/></svg>';
 /** Opens the icon under this name, as soon as the page listens: `sign` is what shows that it is there. */
@@ -61,4 +61,16 @@ test("settings chosen in the classic design hold in the new one, and each design
   await expect(offer).toHaveCount(0);
   expect(await kept()).toBe(second);
   expect(faults).toEqual([]);
+});
+
+test("a file that is open in the classic design stays open when the design changes", async ({ page, context }) => {
+  await open(page, "/optimize/", "classic");
+  await give(page, "anvil.svg", page.getByRole("region", { name: "Result for anvil.svg" }));
+  const opened = context.waitForEvent("page");
+  await button(page, "classic").filter({ visible: true }).first().click();
+  const beside = await opened;
+  await shows(beside, "new");
+  expect(new URL(beside.url()).pathname).toBe("/optimize/");
+  await expect(page.getByRole("region", { name: "Result for anvil.svg" })).toBeVisible();
+  await shows(page, "classic");
 });

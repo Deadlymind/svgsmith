@@ -6,7 +6,7 @@ import { normalizeColor } from "./color";
 import { boundsOf, type Drawing, readDrawing, sticksOut } from "./drawing";
 import { applyChanges, attribute, type Change, changeAttribute, declared, inherited, localName, property, type Tag } from "./markup";
 import { scaleOf } from "./matrix";
-import { num, parseLength, type ViewBox } from "./parse";
+import { finerBy, num, parseLength, type ViewBox } from "./parse";
 
 export type Trait = "box" | "stroke" | "ends" | "colours" | "size";
 export const TRAITS: readonly Trait[] = ["box", "stroke", "ends", "colours", "size"];
@@ -40,7 +40,7 @@ export type Finding = {
 export type SetReport = { common: Common; findings: Finding[]; unread: string[] };
 
 const round = (value: number, digits = 2) => Number(value.toFixed(digits));
-const boxText = (box: ViewBox) => [box.x, box.y, box.width, box.height].map((value) => num(value, 2)).join(" ");
+const boxText = (box: ViewBox) => [box.x, box.y, box.width, box.height].map((value) => num(value, 2 + finerBy(box.width, box.height))).join(" ");
 
 function most<T>(values: readonly T[], key: (value: T) => string = String): { value: T; count: number } | null {
   const counts = new Map<string, { value: T; count: number }>();
@@ -129,11 +129,12 @@ function place(drawing: Drawing, scale: number, x: number, y: number, box: ViewB
   const changes: Change[] = [...changeAttribute(root, "viewBox", boxText(box))];
   for (const [name, side] of [["width", box.width], ["height", box.height]] as const) {
     // A size of its own stays in step with the new viewBox.
-    if (parseLength(attribute(root, name)) !== null) changes.push(...changeAttribute(root, name, num(side, 2)));
+    if (parseLength(attribute(root, name)) !== null) changes.push(...changeAttribute(root, name, num(side, 2 + finerBy(side))));
   }
   const drawn = root.children.filter((tag) => !HEAD.has(localName(tag)));
   if (drawn.length) {
-    const move = x || y ? `translate(${num(x)} ${num(y)})` : "";
+    const exact = 4 + finerBy(box.width, box.height);
+    const move = x || y ? `translate(${num(x, exact)} ${num(y, exact)})` : "";
     const size = scale !== 1 ? `scale(${num(scale, 6)})` : "";
     const [from, to] = [drawn[0].start, drawn[drawn.length - 1].end];
     changes.push({ from, to: from, text: `<g transform="${[move, size].filter(Boolean).join(" ")}">` }, { from: to, to, text: "</g>" });
