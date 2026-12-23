@@ -669,3 +669,12 @@
     flex-basis: 100%;
   }
 }
+
+/* "changed" has up to eleven letters in other languages. */
+@media (max-width: 350px) {
+  html:not([lang="en"]) .hero-readout .switch {
+    column-gap: 8px;
+    padding-inline: 8px 4px;
+    font-size: 13px;
+  }
+}
