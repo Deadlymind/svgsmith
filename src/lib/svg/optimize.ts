@@ -1,6 +1,6 @@
 import { gzipSync } from "fflate";
 import type { Config, PluginConfig } from "svgo/browser";
-import { type Dimensions, parseSvg, readDimensions } from "./parse";
+import { type Dimensions, parseSvg, parseViewBox, readDimensions } from "./parse";
 import { PLUGINS, type Settings } from "./plugins";
 import { EMPTY_REPORT, type SanitizeReport, sanitizeSvg } from "./sanitize";
 
@@ -48,13 +48,15 @@ export function loadSvgo() {
 const COORDINATE_PLUGINS = new Set(["convertPathData", "convertTransform", "cleanupListOfValues", "convertShapeToPath", "mergePaths"]);
 
 type SvgoNode = { name: string; attributes: Record<string, string> };
-// SVGO's removeUnknownsAndDefaults deletes the SVG 2 href of <a>, and with it the link. Hide it for that one plugin.
+// SVGO's removeUnknownsAndDefaults deletes the SVG 2 href of <a> and <animate>, and with it the link or the
+// shape that should move. Hide it for that one plugin.
+const LINKS_BY_HREF = new Set(["a", "animate", "animateTransform", "animateMotion", "animateColor", "set", "mpath"]);
 const STASH_LINK_HREF = {
   name: "stashLinkHref",
   fn: () => ({
     element: {
       enter: (node: SvgoNode) => {
-        if (node.name === "a" && node.attributes.href != null) {
+        if (LINKS_BY_HREF.has(node.name) && node.attributes.href != null) {
           node.attributes["data-svgsmith-href"] = node.attributes.href;
           delete node.attributes.href;
         }
@@ -77,15 +79,37 @@ const RESTORE_LINK_HREF = {
   }),
 } as unknown as PluginConfig;
 
+/** These delete what looks unused, and would empty a file that only keeps symbols for other pages. */
+const NOT_FOR_LIBRARIES = ["cleanupIds", "removeUselessDefs", "removeHiddenElems", "removeEmptyContainers", "removeOffCanvasPaths", "reusePaths", "removeDimensions"];
+/** These throw away what fades in later, join shapes that move on their own, or turn a bar into a path without a height to grow. */
+const NOT_FOR_ANIMATIONS = ["convertShapeToPath", "convertEllipseToCircle", "mergePaths", "collapseGroups", "moveElemsAttrsToGroup", "moveGroupAttrsToElems", "removeHiddenElems", "removeUselessStrokeAndFill", "removeOffCanvasPaths", "convertStyleToAttrs", "convertOneStopGradients", "reusePaths"];
+const DRAWS = "path,rect,circle,ellipse,line,polyline,polygon,text,image,use,foreignObject";
+const STORES = 'defs,symbol,clipPath,mask,marker,pattern,linearGradient,radialGradient,filter,[display="none"],[style*="display:none"],[style*="display: none"]';
+
+/** Steps that would do harm to this very file, and how many more decimals it needs because it is tiny. */
+function careFor(root: Element): { left: Set<string>; finer: number } {
+  const left = new Set<string>();
+  const empty = ["width", "height"].some((name) => /^\s*0+(?:px)?\s*$/.test(root.getAttribute(name) ?? ""));
+  if (empty || !Array.from(root.querySelectorAll(DRAWS)).some((shape) => !shape.closest(STORES))) for (const id of NOT_FOR_LIBRARIES) left.add(id);
+  // What is only drawn by a reference has a picture area of its own, so nobody can say what lies outside.
+  if (root.querySelector("symbol,marker,pattern,clipPath,mask,svg")) left.add("removeOffCanvasPaths");
+  const moving = root.querySelector("animate,animateTransform,animateMotion,animateColor,set") || Array.from(root.querySelectorAll("style")).some((sheet) => /@[\w-]*keyframes\b/i.test(sheet.textContent ?? ""));
+  if (moving) for (const id of NOT_FOR_ANIMATIONS) left.add(id);
+  const box = parseViewBox(root.getAttribute("viewBox"));
+  const size = Math.max(box?.width ?? 0, box?.height ?? 0) || 100;
+  return { left, finer: Math.min(6, Math.max(0, Math.ceil(Math.log10(7 / size) - 1e-9))) };
+}
+
 /** `keepIds` are ids that aria-labelledby or aria-describedby point at: they must survive the id clean-up. */
-export function buildConfig(settings: Settings, keepIds: string[] = []): Config {
+export function buildConfig(settings: Settings, keepIds: string[] = [], care: { left: Set<string>; finer: number } = { left: new Set(), finer: 0 }): Config {
   const plugins: PluginConfig[] = [];
+  const precision = settings.precision + care.finer;
   for (const plugin of PLUGINS) {
-    if (!settings.plugins[plugin.id]) continue;
+    if (!settings.plugins[plugin.id] || care.left.has(plugin.id)) continue;
     // The precision is for coordinates. Given to every plugin at once it also rounded opacity, stroke width
     // and gradient offsets: at 0 a group with opacity .4 was deleted as invisible.
-    if (COORDINATE_PLUGINS.has(plugin.id)) plugins.push({ name: plugin.id, params: { floatPrecision: settings.precision } } as PluginConfig);
-    else if (plugin.id === "cleanupNumericValues") plugins.push({ name: plugin.id, params: { floatPrecision: Math.max(settings.precision, 3) } } as PluginConfig);
+    if (COORDINATE_PLUGINS.has(plugin.id)) plugins.push({ name: plugin.id, params: { floatPrecision: precision } } as PluginConfig);
+    else if (plugin.id === "cleanupNumericValues") plugins.push({ name: plugin.id, params: { floatPrecision: Math.max(precision, 3) } } as PluginConfig);
     else if (plugin.id === "removeUnknownsAndDefaults") plugins.push(STASH_LINK_HREF, { name: plugin.id, params: { keepRoleAttr: true } } as PluginConfig, RESTORE_LINK_HREF);
     else if (plugin.id === "cleanupIds") plugins.push({ name: plugin.id, params: { preserve: keepIds } } as PluginConfig);
     else plugins.push({ name: plugin.id } as PluginConfig);
@@ -111,7 +135,7 @@ export async function processSvg(source: string, settings: Settings): Promise<Ou
     const keepIds = Array.from(parsed.doc.querySelectorAll("[aria-labelledby],[aria-describedby]")).flatMap((el) =>
       `${el.getAttribute("aria-labelledby") ?? ""} ${el.getAttribute("aria-describedby") ?? ""}`.split(/\s+/).filter(Boolean),
     );
-    const config = buildConfig(settings, keepIds);
+    const config = buildConfig(settings, keepIds, careFor(parsed.root));
     // inlineStyles moves a rule into style="…", where it outranks the @media and :hover rules it leaves behind.
     const conditionalCss = Array.from(parsed.doc.getElementsByTagName("style")).some((el) => /@media\b|:(?:hover|focus|active|target)\b/i.test(el.textContent ?? ""));
     if (conditionalCss) config.plugins = config.plugins?.filter((plugin) => typeof plugin === "string" || plugin.name !== "inlineStyles");
