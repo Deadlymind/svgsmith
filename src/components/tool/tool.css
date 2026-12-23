@@ -1661,3 +1661,10 @@ html:not([lang="en"]) .strip .button {
     display: none;
   }
 }
+
+/* On the smallest phones a long label stands above its field. */
+@media (max-width: 379px) {
+  html:not([lang="en"]) .drawer .row > label.grow {
+    flex-basis: 100%;
+  }
+}
